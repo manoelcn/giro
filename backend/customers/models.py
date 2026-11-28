@@ -22,6 +22,14 @@ class Customer(models.Model):
     def __str__(self):
         return self.full_name
 
+    def age_on(self, reference_date):
+        """Idade completa do cliente na data informada."""
+        had_birthday = (reference_date.month, reference_date.day) >= (
+            self.birth_date.month,
+            self.birth_date.day,
+        )
+        return reference_date.year - self.birth_date.year - (0 if had_birthday else 1)
+
 
 class DriverLicense(models.Model):
     class Category(models.TextChoices):
@@ -39,8 +47,26 @@ class DriverLicense(models.Model):
     category = models.CharField(max_length=2, choices=Category.choices)
     expires_on = models.DateField()
 
+    # Categorias de veículo que cada categoria de CNH permite dirigir.
+    ALLOWED_VEHICLE_CATEGORIES = {
+        "A": {"A"},
+        "B": {"B"},
+        "AB": {"A", "B"},
+        "C": {"B", "C"},
+        "D": {"B", "C", "D"},
+        "E": {"B", "C", "D", "E"},
+    }
+
     def __str__(self):
         return f"{self.number} ({self.category})"
+
+    def allows(self, vehicle_category):
+        """Indica se esta CNH permite dirigir veículos da categoria informada."""
+        return vehicle_category in self.ALLOWED_VEHICLE_CATEGORIES[self.category]
+
+    def is_valid_through(self, reference_date):
+        """Indica se a CNH continua válida até a data informada (inclusive)."""
+        return self.expires_on >= reference_date
 
 
 class Insurance(models.Model):

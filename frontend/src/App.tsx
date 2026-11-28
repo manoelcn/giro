@@ -66,8 +66,14 @@ function ApplicationShell() {
           <TopNavItem
             as={InternalLink}
             href="/customers"
-            isSelected={pathname.startsWith("/customers")}
+            isSelected={pathname === "/customers"}
             label="Clientes"
+          />
+          <TopNavItem
+            as={InternalLink}
+            href="/customers/quote"
+            isSelected={pathname === "/customers/quote"}
+            label="Orçamento"
           />
           <TopNavItem
             as={InternalLink}
