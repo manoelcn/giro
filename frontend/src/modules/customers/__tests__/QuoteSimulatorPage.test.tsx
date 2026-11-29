@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listCustomers, listInsurances, simulateQuote } from "../api/customers";
 import { QuoteSimulatorPage } from "../pages/QuoteSimulatorPage";
+import { ana, basic, renderAt } from "./fixtures";
 
 vi.mock("../api/customers", () => ({
   listCustomers: vi.fn(),
@@ -23,6 +24,10 @@ const quote = {
   total: "862.75",
 };
 
+function renderPage() {
+  return renderAt("/customers/quote", "/customers/quote", <QuoteSimulatorPage />);
+}
+
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("option", { name: "Ana Silva" });
   await user.selectOptions(screen.getByLabelText("Cliente"), "1");
@@ -34,56 +39,23 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 describe("quote simulator page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(listCustomers).mockResolvedValue({
-      count: 1,
-      next: null,
-      results: [
-        {
-          id: 1,
-          full_name: "Ana Silva",
-          national_id: "11111111111",
-          email: "ana@example.test",
-          phone: "11990000000",
-          birth_date: "1990-05-10",
-          status: "ACTIVE",
-        },
-      ],
-    });
-    vi.mocked(listInsurances).mockResolvedValue({
-      count: 1,
-      next: null,
-      results: [
-        {
-          id: 2,
-          name: "Básico",
-          daily_cost: "25.00",
-          deductible: "3000.00",
-          coverage_limit: "5000.00",
-          insurance_type: "BASIC",
-        },
-      ],
-    });
+    vi.mocked(listCustomers).mockResolvedValue({ count: 1, next: null, results: [ana] });
+    vi.mocked(listInsurances).mockResolvedValue({ count: 1, next: null, results: [basic] });
   });
 
   it("loads customers and insurances into the selects", async () => {
-    render(<QuoteSimulatorPage />);
+    renderPage();
 
-    expect(
-      await screen.findByRole("option", { name: "Ana Silva" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("option", { name: /Básico/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("option", { name: "Sem seguro" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Ana Silva" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /Básico/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Sem seguro" })).toBeInTheDocument();
   });
 
   it("shows the discounts and the total", async () => {
     const user = userEvent.setup();
     vi.mocked(simulateQuote).mockResolvedValue(quote);
+    renderPage();
 
-    render(<QuoteSimulatorPage />);
     await fillAndSubmit(user);
 
     await waitFor(() =>
@@ -113,27 +85,21 @@ describe("quote simulator page", () => {
       discount_amount: "0.00",
       total: "435.00",
     });
+    renderPage();
 
-    render(<QuoteSimulatorPage />);
     await fillAndSubmit(user);
 
-    expect(
-      await screen.findByLabelText("Resumo do orçamento"),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText("Resumo do orçamento")).toBeInTheDocument();
     expect(screen.queryByText(/^Desconto \(/)).not.toBeInTheDocument();
   });
 
   it("shows the API error message", async () => {
     const user = userEvent.setup();
-    vi.mocked(simulateQuote).mockRejectedValue(
-      new Error("Cliente não encontrado."),
-    );
+    vi.mocked(simulateQuote).mockRejectedValue(new Error("Cliente não encontrado."));
+    renderPage();
 
-    render(<QuoteSimulatorPage />);
     await fillAndSubmit(user);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cliente não encontrado.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cliente não encontrado.");
   });
 });

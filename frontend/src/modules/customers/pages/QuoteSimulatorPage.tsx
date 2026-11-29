@@ -15,7 +15,13 @@ import {
   type Insurance,
   type Quote,
 } from "../api/customers";
-import { Feedback, Page } from "../../../shared/ui/Page";
+import { CustomersPage } from "../components/CustomersPage";
+import {
+  errorMessage,
+  formatCurrency,
+  formatPercent,
+} from "../format";
+import { Feedback } from "../../../shared/ui/Page";
 
 interface QuoteForm {
   customer_id: string;
@@ -31,17 +37,6 @@ const initialForm: QuoteForm = {
   insurance_id: "",
 };
 
-function formatCurrency(value: string): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(Number(value));
-}
-
-function formatPercent(value: string): string {
-  return `${Number(value)}%`;
-}
-
 function discountReasons(quote: Quote): string {
   const reasons: string[] = [];
   if (Number(quote.duration_discount_percent) > 0) {
@@ -55,10 +50,6 @@ function discountReasons(quote: Quote): string {
     );
   }
   return reasons.join(" + ");
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export function QuoteSimulatorPage() {
@@ -119,9 +110,8 @@ export function QuoteSimulatorPage() {
   }
 
   return (
-    <Page
+    <CustomersPage
       description="Simule o valor da locação com seguro e descontos."
-      eyebrow="Clientes"
       title="Simulador de orçamento"
     >
       <form onSubmit={handleSubmit}>
@@ -237,6 +227,6 @@ export function QuoteSimulatorPage() {
           </VStack>
         </Section>
       )}
-    </Page>
+    </CustomersPage>
   );
 }
