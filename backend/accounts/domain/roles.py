@@ -19,6 +19,10 @@ class EmployeeRole(ABC):
     def can_operate_in_branch(self, own_branch_id: int, target_branch_id: int) -> bool: ...
 
     @abstractmethod
+    def branch_scope(self, own_branch_id: int) -> int | None:
+        """Filial a que as consultas ficam restritas (None = todas)."""
+
+    @abstractmethod
     def can_manage_employees(self) -> bool: ...
 
     @abstractmethod
@@ -31,6 +35,9 @@ class ManagerRole(EmployeeRole):
 
     def can_operate_in_branch(self, own_branch_id: int, target_branch_id: int) -> bool:
         return True
+
+    def branch_scope(self, own_branch_id: int) -> int | None:
+        return None
 
     def can_manage_employees(self) -> bool:
         return True
@@ -45,6 +52,9 @@ class AttendantRole(EmployeeRole):
 
     def can_operate_in_branch(self, own_branch_id: int, target_branch_id: int) -> bool:
         return own_branch_id == target_branch_id
+
+    def branch_scope(self, own_branch_id: int) -> int | None:
+        return own_branch_id
 
     def can_manage_employees(self) -> bool:
         return False

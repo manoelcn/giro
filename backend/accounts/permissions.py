@@ -24,6 +24,13 @@ def employee_for(request) -> Employee | None:
     return employee
 
 
+def request_actor(request) -> Employee | None:
+    """Funcionário que os services usam para checar filial; None com o bypass ligado."""
+    if auth_bypass_enabled():
+        return None
+    return employee_for(request)
+
+
 def _branch_of(obj) -> int | None:
     if isinstance(obj, dict):
         return obj.get('branch_id')

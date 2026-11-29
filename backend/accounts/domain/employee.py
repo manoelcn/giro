@@ -59,6 +59,9 @@ class Employee:
     def can_operate_in_branch(self, branch_id: int) -> bool:
         return self._is_active and self._role.can_operate_in_branch(self._branch_id, branch_id)
 
+    def branch_scope(self) -> int | None:
+        return self._role.branch_scope(self._branch_id)
+
     def change_role(self, role: str) -> None:
         self._role = role_for(role)
 
