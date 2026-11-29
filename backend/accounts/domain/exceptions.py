@@ -25,6 +25,12 @@ class InvalidRoleException(GiroException):
     default_detail = 'Perfil de funcionário inválido.'
 
 
+class SelfManagementException(GiroException):
+    code = 'SELF_MANAGEMENT_FORBIDDEN'
+    status_code = 409
+    default_detail = 'Você não pode desativar nem rebaixar o próprio usuário.'
+
+
 class DuplicateEmployeeException(GiroException):
     code = 'DUPLICATE_EMPLOYEE'
     status_code = 409

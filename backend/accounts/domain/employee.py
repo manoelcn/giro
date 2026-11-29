@@ -1,4 +1,4 @@
-from accounts.domain.exceptions import AccessDeniedException
+from accounts.domain.exceptions import AccessDeniedException, SelfManagementException
 from accounts.domain.roles import EmployeeRole, role_for
 
 
@@ -62,14 +62,25 @@ class Employee:
     def branch_scope(self) -> int | None:
         return self._role.branch_scope(self._branch_id)
 
-    def change_role(self, role: str) -> None:
-        self._role = role_for(role)
+    def rename(self, full_name: str) -> None:
+        self._full_name = full_name.strip()
+
+    def change_role(self, role: str, *, by: 'Employee | None' = None) -> None:
+        new_role = role_for(role)
+        if self._is_same(by) and new_role.code != self._role.code:
+            raise SelfManagementException()
+        self._role = new_role
 
     def transfer_to(self, branch_id: int) -> None:
         self._branch_id = branch_id
 
-    def deactivate(self) -> None:
+    def deactivate(self, *, by: 'Employee | None' = None) -> None:
+        if self._is_same(by):
+            raise SelfManagementException()
         self._is_active = False
+
+    def _is_same(self, other: 'Employee | None') -> bool:
+        return other is not None and other.employee_id == self._employee_id
 
     def activate(self) -> None:
         self._is_active = True
