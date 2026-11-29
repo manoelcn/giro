@@ -23,6 +23,18 @@ export const navigationItems: NavigationItem[] = [
     isSelected: (p) => p === '/customers/quote',
   },
   { href: '/fleet/vehicles', label: 'Frota', isSelected: (p) => p.startsWith('/fleet') },
+  {
+    href: '/finance/payments',
+    label: 'Pagamentos',
+    isSelected: (p) => p === '/finance/payments',
+  },
+  { href: '/finance/fines', label: 'Multas', isSelected: (p) => p === '/finance/fines' },
+  {
+    href: '/finance/billing',
+    label: 'Faturamento',
+    roles: ['MANAGER'],
+    isSelected: (p) => p === '/finance/billing',
+  },
 ]
 
 export function visibleNavigation(

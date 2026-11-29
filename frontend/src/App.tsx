@@ -13,6 +13,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 
 import { CustomerRoutes } from "./modules/customers/routes";
+import { FinanceRoutes } from "./modules/finance/routes";
 import { FleetRoutes } from "./modules/fleet/routes";
 import { RentalRoutes } from "./modules/rentals/routes";
 import { useAuth } from "./shared/auth/AuthContext";
@@ -98,6 +99,14 @@ export function ApplicationShell() {
             </RequireAuth>
           }
           path="/fleet/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <FinanceRoutes />
+            </RequireAuth>
+          }
+          path="/finance/*"
         />
         <Route
           element={
