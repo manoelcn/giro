@@ -32,7 +32,7 @@ def make_rental(*, customer_id: int, branch_id: int) -> Rental:
 
 
 def make_employee(username: str, role: str, branch_id: int) -> User:
-    user = User.objects.create_user(username=username, password='senha-forte-123')
+    user = User.objects.create_user(username=username)
     Employee.objects.create(
         user_id=user.pk,
         full_name=username.title(),
