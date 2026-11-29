@@ -60,6 +60,8 @@ cd backend
 
 Os dados de demonstração são criados ou atualizados pelo comando idempotente `python manage.py seed_base`. Os catálogos somente leitura estão disponíveis em `GET /api/fleet/vehicles`, `/api/fleet/branches`, `/api/customers/customers` e `/api/customers/insurances`; eles ficam abertos em desenvolvimento para preencher selects. Os endpoints de locação continuam exigindo autenticação.
 
+O diagrama de classes UML de todos os módulos (heranças, associações e multiplicidades) está em [docs/uml.md](docs/uml.md).
+
 Cada módulo é responsável por seu domínio e persistência. A integração de `rentals` com os outros módulos usa contratos de serviço e identificadores, sem ForeignKeys entre apps. Regras de negócio ficam no domínio/serviços, não em views, serializers ou componentes.
 
 ## Autenticação e permissões
@@ -103,7 +105,7 @@ As implementações reais de cobranças, caução e autenticação (I4) estão p
 
 ```bash
 cd backend
-.venv/bin/python manage.py test core.tests rentals.tests accounts finance fleet customers
+.venv/bin/python manage.py test
 .venv/bin/python manage.py check
 .venv/bin/python manage.py makemigrations --check --dry-run
 ```
