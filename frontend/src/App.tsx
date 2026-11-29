@@ -12,6 +12,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 
+import { AccountRoutes } from "./modules/accounts/routes";
 import { CustomerRoutes } from "./modules/customers/routes";
 import { FinanceRoutes } from "./modules/finance/routes";
 import { FleetRoutes } from "./modules/fleet/routes";
@@ -107,6 +108,14 @@ export function ApplicationShell() {
             </RequireAuth>
           }
           path="/finance/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <AccountRoutes />
+            </RequireAuth>
+          }
+          path="/accounts/*"
         />
         <Route
           element={

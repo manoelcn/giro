@@ -35,6 +35,12 @@ export const navigationItems: NavigationItem[] = [
     roles: ['MANAGER'],
     isSelected: (p) => p === '/finance/billing',
   },
+  {
+    href: '/accounts/employees',
+    label: 'Funcionários',
+    roles: ['MANAGER'],
+    isSelected: (p) => p.startsWith('/accounts'),
+  },
 ]
 
 export function visibleNavigation(
