@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@astryxdesign/core/Button";
-import { Field } from "@astryxdesign/core/Field";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { EntitySelect } from "../../../shared/ui/EntitySelect";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Section } from "@astryxdesign/core/Section";
 import { VStack } from "@astryxdesign/core/VStack";
 
 import {
@@ -15,9 +17,8 @@ import {
   type CustomerInput,
   type LicenseCategory,
 } from "../api/customers";
-import { CustomersPage } from "../components/CustomersPage";
 import { errorMessage, fieldMessage, formatCpf } from "../format";
-import { Feedback } from "../../../shared/ui/Page";
+import { Feedback, Page } from "../../../shared/ui/Page";
 
 type LicenseForm = { number: string; category: LicenseCategory; expires_on: string };
 
@@ -33,6 +34,8 @@ type CustomerForm = {
 const categories: LicenseCategory[] = ["A", "B", "AB", "C", "D", "E"];
 
 const emptyLicense: LicenseForm = { number: "", category: "B", expires_on: "" };
+
+type DateFieldValue = NonNullable<ComponentProps<typeof DateInput>["value"]>;
 
 const initialForm: CustomerForm = {
   full_name: "",
@@ -127,7 +130,9 @@ export function CustomerFormPage() {
       } else {
         await updateCustomer(Number(customerId), input);
       }
-      navigate("/customers");
+      navigate("/customers", {
+        state: { message: isEditing ? "Cliente atualizado com sucesso." : "Cliente cadastrado com sucesso." },
+      });
     } catch (requestError) {
       setError(requestError);
     } finally {
@@ -141,8 +146,9 @@ export function CustomerFormPage() {
   );
 
   return (
-    <CustomersPage
+    <Page
       description="Dados pessoais e CNH. A categoria define quais veículos o cliente pode alugar."
+      eyebrow="Clientes"
       title={isEditing ? "Editar cliente" : "Novo cliente"}
     >
       {loadError && (
@@ -151,111 +157,84 @@ export function CustomerFormPage() {
         </Feedback>
       )}
       <form onSubmit={handleSubmit}>
-        <VStack gap={4}>
+        <FormLayout>
           <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
-            <Field
-              inputID="customer-name"
+            <TextInput
+              isRequired
               label="Nome completo"
+              onChange={(value) => updateField("full_name", value)}
               status={status(error, "full_name")}
-            >
-              <input
-                className="native-control"
-                id="customer-name"
-                required
-                value={form.full_name}
-                onChange={(event) => updateField("full_name", event.target.value)}
-              />
-            </Field>
-            <Field inputID="customer-cpf" label="CPF" status={status(error, "national_id")}>
-              <input
-                className="native-control"
-                id="customer-cpf"
-                inputMode="numeric"
-                required
-                value={form.national_id}
-                onChange={(event) => updateField("national_id", event.target.value)}
-              />
-            </Field>
-            <Field inputID="customer-email" label="E-mail" status={status(error, "email")}>
-              <input
-                className="native-control"
-                id="customer-email"
-                required
-                type="email"
-                value={form.email}
-                onChange={(event) => updateField("email", event.target.value)}
-              />
-            </Field>
-            <Field inputID="customer-phone" label="Telefone" status={status(error, "phone")}>
-              <input
-                className="native-control"
-                id="customer-phone"
-                inputMode="tel"
-                required
-                value={form.phone}
-                onChange={(event) => updateField("phone", event.target.value)}
-              />
-            </Field>
-            <Field
-              inputID="customer-birth"
+              value={form.full_name}
+            />
+            <TextInput
+              inputMode="numeric"
+              isRequired
+              label="CPF"
+              onChange={(value) => updateField("national_id", value)}
+              status={status(error, "national_id")}
+              value={form.national_id}
+            />
+            <TextInput
+              isRequired
+              label="E-mail"
+              onChange={(value) => updateField("email", value)}
+              status={status(error, "email")}
+              type="email"
+              value={form.email}
+            />
+            <TextInput
+              isRequired
+              label="Telefone"
+              onChange={(value) => updateField("phone", value)}
+              status={status(error, "phone")}
+              type="tel"
+              value={form.phone}
+            />
+            <DateInput
+              isRequired
               label="Data de nascimento"
+              onChange={(value) => updateField("birth_date", value ?? "")}
+              presentation="native"
               status={status(error, "birth_date")}
-            >
-              <input
-                className="native-control"
-                id="customer-birth"
-                required
-                type="date"
-                value={form.birth_date}
-                onChange={(event) => updateField("birth_date", event.target.value)}
-              />
-            </Field>
+              value={form.birth_date as DateFieldValue}
+            />
           </Grid>
 
-          <Section aria-label="CNH do cliente" padding={4} variant="muted">
-            <VStack gap={3}>
+          <VStack as="section" aria-label="CNH do cliente" gap={3}>
               <Heading level={2}>CNH</Heading>
               {form.licenses.map((license, index) => (
                 <HStack align="end" gap={3} key={index} wrap="wrap">
-                  <Field inputID={`license-number-${index}`} label={`Número da CNH ${index + 1}`}>
-                    <input
-                      className="native-control"
-                      id={`license-number-${index}`}
-                      required
-                      value={license.number}
-                      onChange={(event) => updateLicense(index, { number: event.target.value })}
-                    />
-                  </Field>
-                  <Field inputID={`license-category-${index}`} label={`Categoria ${index + 1}`}>
-                    <select
-                      className="native-control"
-                      id={`license-category-${index}`}
-                      value={license.category}
-                      onChange={(event) =>
+                  <TextInput
+                    isRequired
+                    label={`Número da CNH ${index + 1}`}
+                    onChange={(value) => updateLicense(index, { number: value })}
+                    value={license.number}
+                  />
+                  <EntitySelect
+                    isRequired
+                    label={`Categoria ${index + 1}`}
+                    onChange={(value) => {
+                      if (value) {
                         updateLicense(index, {
-                          category: event.target.value as LicenseCategory,
-                        })
+                          category: value as LicenseCategory,
+                        });
                       }
-                    >
-                      {categories.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field inputID={`license-expiry-${index}`} label={`Validade ${index + 1}`}>
-                    <input
-                      className="native-control"
-                      id={`license-expiry-${index}`}
-                      required
-                      type="date"
-                      value={license.expires_on}
-                      onChange={(event) =>
-                        updateLicense(index, { expires_on: event.target.value })
-                      }
-                    />
-                  </Field>
+                    }}
+                    options={categories.map((category) => ({
+                      value: category,
+                      label: category,
+                    }))}
+                    value={license.category}
+                  />
+                  <DateInput
+                    isRequired
+                    label={`Validade ${index + 1}`}
+                    onChange={(value) =>
+                      updateLicense(index, { expires_on: value ?? "" })
+                    }
+                    presentation="native"
+                    value={license.expires_on as DateFieldValue}
+                  />
                   <Button
                     label={`Remover CNH ${index + 1}`}
                     onClick={() => removeLicense(index)}
@@ -271,23 +250,28 @@ export function CustomerFormPage() {
               <HStack>
                 <Button label="Adicionar CNH" onClick={addLicense} size="sm" />
               </HStack>
-            </VStack>
-          </Section>
+          </VStack>
 
           {error !== null && !hasFieldErrors && !licensesError && (
             <Feedback role="alert" tone="error">
               {errorMessage(error, "Não foi possível salvar o cliente.")}
             </Feedback>
           )}
-          <HStack className="form-actions">
+          <HStack className="form-actions" gap={3}>
+            <Button
+              label="Voltar"
+              onClick={() => navigate("/customers")}
+              type="button"
+              variant="secondary"
+            />
             <Button
               isDisabled={isSubmitting}
               label={isEditing ? "Salvar alterações" : "Cadastrar cliente"}
               type="submit"
             />
           </HStack>
-        </VStack>
+        </FormLayout>
       </form>
-    </CustomersPage>
+    </Page>
   );
 }

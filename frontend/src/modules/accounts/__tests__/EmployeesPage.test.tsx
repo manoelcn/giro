@@ -1,17 +1,24 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../shared/api/client'
 import { AuthContext, type AuthContextValue } from '../../../shared/auth/AuthContext'
+import { chooseSelector } from '../../../shared/test/astryx'
+import { listBranches } from '../../fleet/api/fleet'
 import { createEmployee, deactivateEmployee, listEmployees, type Employee } from '../api/employees'
 import { EmployeesPage } from '../pages/EmployeesPage'
+import { EmployeeFormPage } from '../pages/EmployeeFormPage'
 
 vi.mock('../api/employees', () => ({
   listEmployees: vi.fn(),
   createEmployee: vi.fn(),
   deactivateEmployee: vi.fn(),
+}))
+
+vi.mock('../../fleet/api/fleet', () => ({
+  listBranches: vi.fn(),
 }))
 
 const marina: Employee = {
@@ -65,6 +72,11 @@ describe('employees page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(listEmployees).mockResolvedValue({ count: 2, next: null, results: [marina, paulo] })
+    vi.mocked(listBranches).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [{ id: 1, name: 'Centro', address: '', city: 'SP', state: 'SP' }],
+    })
   })
 
   it('lists employees and does not offer to deactivate the current user', async () => {
@@ -78,15 +90,28 @@ describe('employees page', () => {
   })
 
   it('creates an employee with login', async () => {
+    vi.mocked(listBranches).mockResolvedValue({
+      count: 2,
+      next: null,
+      results: [
+        { id: 1, name: 'Centro', address: '', city: 'SP', state: 'SP' },
+        { id: 2, name: 'Aeroporto', address: '', city: 'GRU', state: 'SP' },
+      ],
+    })
     vi.mocked(createEmployee).mockResolvedValue({ ...paulo, id: 3, full_name: 'Rita' })
     const user = userEvent.setup()
-    renderPage()
-    await screen.findByText('Paulo Atendente')
+    render(
+      <MemoryRouter>
+        <AuthContext.Provider value={auth}>
+          <EmployeeFormPage />
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    )
 
     await user.type(screen.getByLabelText('Nome completo'), 'Rita')
     await user.type(screen.getByLabelText('E-mail'), 'rita@example.test')
-    await user.clear(screen.getByLabelText('Filial (código)'))
-    await user.type(screen.getByLabelText('Filial (código)'), '2')
+    await screen.findByLabelText('Filial')
+    await chooseSelector(user, 'Filial', 'Aeroporto · GRU')
     await user.type(screen.getByLabelText('Usuário de login'), 'rita')
     await user.type(screen.getByLabelText('Senha inicial'), 'Giro@Atende2026')
     await user.click(screen.getByRole('button', { name: 'Cadastrar funcionário' }))
@@ -99,8 +124,6 @@ describe('employees page', () => {
       username: 'rita',
       password: 'Giro@Atende2026',
     })
-    expect(await screen.findByText('Funcionário Rita cadastrado.')).toBeInTheDocument()
-    await waitFor(() => expect(listEmployees).toHaveBeenCalledTimes(2))
   })
 
   it('shows the password validation message under the field', async () => {
@@ -112,11 +135,18 @@ describe('employees page', () => {
       }),
     )
     const user = userEvent.setup()
-    renderPage()
-    await screen.findByText('Paulo Atendente')
+    render(
+      <MemoryRouter>
+        <AuthContext.Provider value={auth}>
+          <EmployeeFormPage />
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    )
 
     await user.type(screen.getByLabelText('Nome completo'), 'Rita')
     await user.type(screen.getByLabelText('E-mail'), 'rita@example.test')
+    await screen.findByLabelText('Filial')
+    await chooseSelector(user, 'Filial', 'Centro · SP')
     await user.type(screen.getByLabelText('Usuário de login'), 'rita')
     await user.type(screen.getByLabelText('Senha inicial'), '123')
     await user.click(screen.getByRole('button', { name: 'Cadastrar funcionário' }))

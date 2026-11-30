@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chooseSelector } from "../../../shared/test/astryx";
 import { ApiError } from "../../../shared/api/client";
 import { createCustomer, getCustomer, updateCustomer } from "../api/customers";
 import { CustomerFormPage } from "../pages/CustomerFormPage";
@@ -20,7 +21,7 @@ async function fillNewCustomer(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Telefone"), "11988887777");
   await user.type(screen.getByLabelText("Data de nascimento"), "1992-03-15");
   await user.type(screen.getByLabelText("Número da CNH 1"), "CNH-100");
-  await user.selectOptions(screen.getByLabelText("Categoria 1"), "AB");
+  await chooseSelector(user, "Categoria 1", "AB");
   await user.type(screen.getByLabelText("Validade 1"), "2035-01-01");
 }
 

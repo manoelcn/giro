@@ -15,9 +15,15 @@ import {
   registerPayment,
   type Debt,
 } from '../api/finance'
+import { chooseSelector } from '../../../shared/test/astryx'
+import { listRentals } from '../../rentals/api/rentals'
 import { BillingPage } from '../pages/BillingPage'
 import { FinesPage } from '../pages/FinesPage'
 import { PaymentsPage } from '../pages/PaymentsPage'
+
+vi.mock('../../rentals/api/rentals', () => ({
+  listRentals: vi.fn(),
+}))
 
 vi.mock('../api/finance', async (importOriginal) => {
   const original = await importOriginal<typeof import('../api/finance')>()
@@ -68,6 +74,21 @@ const payment = {
 describe('payments page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(listRentals).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [{
+        id: 12,
+        customer_id: 41,
+        status: 'PICKED_UP',
+        pickup_branch_id: 1,
+        return_branch_id: 1,
+        actual_return_branch_id: null,
+        starts_at: '2026-11-29T12:00:00Z',
+        expected_return_at: '2026-12-01T12:00:00Z',
+      }],
+      overdue_alerts: [],
+    })
     vi.mocked(getStatement).mockResolvedValue({
       rental_id: 12,
       balance_due: '132.00',
@@ -83,14 +104,15 @@ describe('payments page', () => {
     const user = userEvent.setup()
     renderPage(<PaymentsPage />)
 
-    await user.type(screen.getByLabelText('Número da locação'), '12')
+    await screen.findByLabelText('Locação')
+    await chooseSelector(user, 'Locação', '12')
     await user.click(screen.getByRole('button', { name: 'Consultar' }))
 
     expect(await screen.findByText('Multa por atraso na devolução')).toBeInTheDocument()
     expect(screen.getByText(/Saldo devedor/)).toHaveTextContent('R$ 132,00')
 
     await user.type(screen.getByLabelText('Valor (R$)'), '100')
-    await user.selectOptions(screen.getByLabelText('Forma de pagamento'), 'CASH')
+    await chooseSelector(user, 'Forma de pagamento', 'Dinheiro')
     await user.click(screen.getByRole('button', { name: 'Registrar pagamento' }))
 
     expect(registerPayment).toHaveBeenCalledWith({
@@ -107,7 +129,8 @@ describe('payments page', () => {
     vi.mocked(registerPayment).mockResolvedValue({ ...payment, is_deposit: true })
     const user = userEvent.setup()
     renderPage(<PaymentsPage />)
-    await user.type(screen.getByLabelText('Número da locação'), '12')
+    await screen.findByLabelText('Locação')
+    await chooseSelector(user, 'Locação', '12')
     await user.click(screen.getByRole('button', { name: 'Consultar' }))
     await screen.findByText('Multa por atraso na devolução')
 
@@ -126,7 +149,8 @@ describe('payments page', () => {
     )
     const user = userEvent.setup()
     renderPage(<PaymentsPage />)
-    await user.type(screen.getByLabelText('Número da locação'), '12')
+    await screen.findByLabelText('Locação')
+    await chooseSelector(user, 'Locação', '12')
     await user.click(screen.getByRole('button', { name: 'Consultar' }))
     await screen.findByText('Multa por atraso na devolução')
 
@@ -149,9 +173,9 @@ describe('fines page', () => {
     renderPage(<FinesPage />)
 
     expect(await screen.findByText('Multa por atraso na devolução')).toBeInTheDocument()
-    expect(listFines).toHaveBeenCalledWith('PENDING')
+    expect(listFines).toHaveBeenCalledWith()
 
-    await user.selectOptions(screen.getByLabelText('Forma de pagamento'), 'CARD')
+    await chooseSelector(user, 'Forma de pagamento', 'Cartão')
     await user.click(screen.getByRole('button', { name: 'Pagar multa 5' }))
 
     expect(payFine).toHaveBeenCalledWith(5, 'CARD')
@@ -159,14 +183,12 @@ describe('fines page', () => {
     await waitFor(() => expect(listFines).toHaveBeenCalledTimes(2))
   })
 
-  it('filters every status', async () => {
-    const user = userEvent.setup()
+  it('loads all fines and applies the default pending table filter', async () => {
     renderPage(<FinesPage />)
     await screen.findByText('Multa por atraso na devolução')
 
-    await user.selectOptions(screen.getByLabelText('Situação'), '')
-
-    await waitFor(() => expect(listFines).toHaveBeenLastCalledWith(undefined))
+    await waitFor(() => expect(listFines).toHaveBeenCalledWith())
+    expect(listFines).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -194,7 +216,7 @@ describe('billing page', () => {
     const user = userEvent.setup()
     renderPage(<BillingPage />)
 
-    await user.selectOptions(await screen.findByLabelText('Filial'), '1')
+    await chooseSelector(user, 'Filial', 'Centro')
     await user.clear(screen.getByLabelText('De'))
     await user.type(screen.getByLabelText('De'), '2026-11-01')
     await user.clear(screen.getByLabelText('Até'))

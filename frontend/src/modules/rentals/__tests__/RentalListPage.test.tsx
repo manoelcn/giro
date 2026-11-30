@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RentalListPage } from '../pages/RentalListPage'
@@ -52,24 +51,11 @@ describe('rental list page', () => {
     expect(screen.queryByRole('button', { name: /realocar/i })).not.toBeInTheDocument()
   })
 
-  it('filters rentals by customer, status, branch, and period', async () => {
-    const user = userEvent.setup()
+  it('loads rentals once and filters client-side in the table', async () => {
     render(<RentalListPage />)
     await screen.findByText('Locação #77 atrasada')
 
-    await user.type(screen.getByLabelText('Cliente'), '41')
-    await user.selectOptions(screen.getByLabelText('Situação'), 'OVERDUE')
-    await user.type(screen.getByLabelText('Filial de retirada'), '3')
-    await user.type(screen.getByLabelText('Início do período'), '2030-01-01')
-    await user.type(screen.getByLabelText('Fim do período'), '2030-01-05')
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
-
-    expect(listRentals).toHaveBeenLastCalledWith({
-      customer_id: '41',
-      status: 'OVERDUE',
-      pickup_branch_id: '3',
-      starts_at: '2030-01-01',
-      expected_return_at: '2030-01-05',
-    })
+    expect(listRentals).toHaveBeenCalledTimes(1)
+    expect(listRentals).toHaveBeenCalledWith()
   })
 })

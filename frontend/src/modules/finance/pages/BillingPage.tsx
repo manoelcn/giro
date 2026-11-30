@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ComponentProps, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { Field } from '@astryxdesign/core/Field'
+import { Card } from '@astryxdesign/core/Card'
+import { DateInput } from '@astryxdesign/core/DateInput'
+import { Selector } from '@astryxdesign/core/Selector'
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
@@ -21,6 +23,8 @@ const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro',
   DEPOSIT: 'Abatido da caução',
 }
+
+type DateFieldValue = NonNullable<ComponentProps<typeof DateInput>['value']>
 
 function firstDayOfMonth(): string {
   const today = new Date()
@@ -76,41 +80,31 @@ export function BillingPage() {
       <form onSubmit={handleSubmit}>
         <VStack gap={4}>
           <Grid columns={{ minWidth: 200, max: 3 }} gap={4}>
-            <Field inputID="billing-branch" label="Filial">
-              <select
-                className="native-control"
-                id="billing-branch"
-                value={branchId}
-                onChange={(event) => setBranchId(event.target.value)}
-              >
-                <option value="">Todas as filiais</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field inputID="billing-start" label="De">
-              <input
-                className="native-control"
-                id="billing-start"
-                required
-                type="date"
-                value={start}
-                onChange={(event) => setStart(event.target.value)}
-              />
-            </Field>
-            <Field inputID="billing-end" label="Até">
-              <input
-                className="native-control"
-                id="billing-end"
-                required
-                type="date"
-                value={end}
-                onChange={(event) => setEnd(event.target.value)}
-              />
-            </Field>
+            <Selector
+              isOptional
+              label="Filial"
+              onChange={(value) => setBranchId(value ?? '')}
+              options={branches.map((branch) => ({
+                value: String(branch.id),
+                label: branch.name,
+              }))}
+              placeholder="Todas as filiais"
+              value={branchId || undefined}
+            />
+            <DateInput
+              isRequired
+              label="De"
+              onChange={(value) => setStart(value ?? start)}
+              presentation="native"
+              value={start as DateFieldValue}
+            />
+            <DateInput
+              isRequired
+              label="Até"
+              onChange={(value) => setEnd(value ?? end)}
+              presentation="native"
+              value={end as DateFieldValue}
+            />
           </Grid>
           <HStack className="form-actions" gap={3}>
             <Button label="Gerar relatório" type="submit" />
@@ -119,19 +113,21 @@ export function BillingPage() {
       </form>
 
       {report && (
-        <VStack gap={2}>
-          <Text as="p" className="quote-total">
-            Receita total: {formatMoney(report.revenue_total)} ({report.payment_count} pagamentos)
-          </Text>
-          {Object.entries(report.revenue_by_method).map(([method, amount]) => (
-            <Text as="p" key={method}>
-              {METHOD_LABELS[method] ?? method}: {formatMoney(amount)}
+        <Card aria-label="Resumo do faturamento" padding={4} width="100%">
+          <VStack gap={2}>
+            <Text as="p" className="quote-total">
+              Receita total: {formatMoney(report.revenue_total)} ({report.payment_count} pagamentos)
             </Text>
-          ))}
-          <Text as="p" color="secondary">
-            Caução recebida no período (não é receita): {formatMoney(report.deposits_held_total)}
-          </Text>
-        </VStack>
+            {Object.entries(report.revenue_by_method).map(([method, amount]) => (
+              <Text as="p" key={method}>
+                {METHOD_LABELS[method] ?? method}: {formatMoney(amount)}
+              </Text>
+            ))}
+            <Text as="p" color="secondary">
+              Caução recebida no período (não é receita): {formatMoney(report.deposits_held_total)}
+            </Text>
+          </VStack>
+        </Card>
       )}
     </Page>
   )

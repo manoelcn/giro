@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
-import { Section } from '@astryxdesign/core/Section'
+import { Card } from '@astryxdesign/core/Card'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 
@@ -80,7 +80,7 @@ export function CancellationPage({ reservationId }: CancellationPageProps) {
         <Text as="p" role="status">Consultando condições...</Text>
       )}
       {quote && !result && (
-        <Section aria-label="Condição do cancelamento" padding={4} variant="muted">
+        <Card aria-label="Condição do cancelamento" padding={4} variant="muted" width="100%">
           <VStack gap={3}>
             <Heading level={2}>Condição do cancelamento</Heading>
             {quote.cancellation_charge ? (
@@ -102,7 +102,7 @@ export function CancellationPage({ reservationId }: CancellationPageProps) {
               />
             </HStack>
           </VStack>
-        </Section>
+        </Card>
       )}
       {result && (
         <Feedback role="status" tone="success">

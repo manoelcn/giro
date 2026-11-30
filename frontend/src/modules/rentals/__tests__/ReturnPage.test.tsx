@@ -2,8 +2,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelector } from '../../../shared/test/astryx'
+import { listBranches, listInspections } from '../../fleet/api/fleet'
 import { ReturnPage } from '../pages/ReturnPage'
 import { finalizeRental, returnRental } from '../api/rentals'
+
+vi.mock('../../fleet/api/fleet', () => ({
+  listBranches: vi.fn(),
+  listInspections: vi.fn(),
+}))
 
 vi.mock('../api/rentals', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/rentals')>()
@@ -14,9 +21,33 @@ vi.mock('../api/rentals', async (importOriginal) => {
   }
 })
 
+const entryInspection = {
+  id: 902,
+  rental_id: 77,
+  inspection_type: 'ENTRY' as const,
+  mileage: 1200,
+  damages: '0.00',
+  damage_description: '',
+  has_damage: false,
+  created_at: '2030-01-04T10:00:00Z',
+}
+
 describe('return page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(listInspections).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [entryInspection],
+    })
+    vi.mocked(listBranches).mockResolvedValue({
+      count: 2,
+      next: null,
+      results: [
+        { id: 3, name: 'Centro', address: '', city: 'SP', state: 'SP' },
+        { id: 5, name: 'Aeroporto', address: '', city: 'GRU', state: 'SP' },
+      ],
+    })
   })
 
   it('displays the return fee breakdown and pending balance', async () => {
@@ -36,8 +67,9 @@ describe('return page', () => {
     )
     render(<ReturnPage rentalId="77" />)
 
-    await user.type(screen.getByLabelText('Número da vistoria de entrada'), '902')
-    await user.type(screen.getByLabelText('Filial de devolução'), '5')
+    await screen.findByLabelText('Vistoria de entrada')
+    await chooseSelector(user, 'Vistoria de entrada', '902')
+    await chooseSelector(user, 'Filial de devolução', 'Aeroporto · GRU')
     await user.click(screen.getByRole('button', { name: 'Registrar devolução' }))
 
     expect(await screen.findByText('R$ 79,99')).toBeInTheDocument()
@@ -69,8 +101,9 @@ describe('return page', () => {
     })
     render(<ReturnPage rentalId="77" />)
 
-    await user.type(screen.getByLabelText('Número da vistoria de entrada'), '902')
-    await user.type(screen.getByLabelText('Filial de devolução'), '3')
+    await screen.findByLabelText('Vistoria de entrada')
+    await chooseSelector(user, 'Vistoria de entrada', '902')
+    await chooseSelector(user, 'Filial de devolução', 'Centro · SP')
     await user.click(screen.getByRole('button', { name: 'Registrar devolução' }))
     await user.click(await screen.findByRole('button', { name: 'Finalizar locação' }))
 

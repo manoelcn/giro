@@ -11,16 +11,8 @@ import {
 } from "../api/customers";
 import { CustomersPage } from "../components/CustomersPage";
 import { errorMessage, formatCurrency, formatDateTime } from "../format";
+import { rentalStatusLabel } from "../../../shared/statusLabels";
 import { Feedback } from "../../../shared/ui/Page";
-
-const statusLabels: Record<string, string> = {
-  RESERVED: "Reservada",
-  PICKED_UP: "Em andamento",
-  OVERDUE: "Atrasada",
-  RETURNED: "Devolvida",
-  COMPLETED: "Concluída",
-  CANCELED: "Cancelada",
-};
 
 const columns: TableColumn<RentalRow>[] = [
   { key: "vehicle_label", header: "Veículo" },
@@ -44,7 +36,7 @@ const columns: TableColumn<RentalRow>[] = [
     header: "Situação",
     renderCell: (rental) => (
       <Badge
-        label={statusLabels[rental.status] ?? rental.status}
+        label={rentalStatusLabel(rental.status)}
         variant={rental.status === "OVERDUE" ? "warning" : "neutral"}
       />
     ),

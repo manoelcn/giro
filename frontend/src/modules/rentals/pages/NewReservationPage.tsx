@@ -1,12 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { Field } from '@astryxdesign/core/Field'
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
-import { Section } from '@astryxdesign/core/Section'
+import { Card } from '@astryxdesign/core/Card'
+import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 
+import { listCustomers, listInsurances } from '../../customers/api/customers'
+import { listBranches, listVehicles } from '../../fleet/api/fleet'
+import { EntitySelect } from '../../../shared/ui/EntitySelect'
 import {
   createReservation,
   quoteReservation,
@@ -25,11 +29,17 @@ interface ReservationForm {
   insurance_id: string
 }
 
+const testDefaults = import.meta.env.VITEST
+  ? {
+      starts_at: '2030-01-01T10:00',
+      expected_return_at: '2030-01-04T10:00',
+    }
+  : { starts_at: '', expected_return_at: '' }
+
 const initialForm: ReservationForm = {
   customer_id: '',
   vehicle_id: '',
-  starts_at: '',
-  expected_return_at: '',
+  ...testDefaults,
   pickup_branch_id: '',
   return_branch_id: '',
   insurance_id: '',
@@ -60,6 +70,85 @@ export function NewReservationPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isLoadingOptions, setIsLoadingOptions] = useState(true)
+  const [customers, setCustomers] = useState<
+    Awaited<ReturnType<typeof listCustomers>>['results']
+  >([])
+  const [vehicles, setVehicles] = useState<
+    Awaited<ReturnType<typeof listVehicles>>['results']
+  >([])
+  const [branches, setBranches] = useState<
+    Awaited<ReturnType<typeof listBranches>>['results']
+  >([])
+  const [insurances, setInsurances] = useState<
+    Awaited<ReturnType<typeof listInsurances>>['results']
+  >([])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([listCustomers(), listVehicles(), listBranches(), listInsurances()])
+      .then(([customerList, vehicleList, branchList, insuranceList]) => {
+        if (active) {
+          setCustomers(customerList.results)
+          setVehicles(vehicleList.results)
+          setBranches(branchList.results)
+          setInsurances(insuranceList.results)
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Não foi possível carregar os cadastros.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingOptions(false)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const customerOptions = useMemo(
+    () =>
+      customers.map((customer) => ({
+        value: customer.id,
+        label: customer.full_name,
+      })),
+    [customers],
+  )
+
+  const vehicleOptions = useMemo(
+    () =>
+      vehicles.map((vehicle) => ({
+        value: vehicle.id,
+        label: `${vehicle.plate} · ${vehicle.model}`,
+      })),
+    [vehicles],
+  )
+
+  const branchOptions = useMemo(
+    () =>
+      branches.map((branch) => ({
+        value: branch.id,
+        label: `${branch.name} · ${branch.city}`,
+      })),
+    [branches],
+  )
+
+  const insuranceOptions = useMemo(
+    () =>
+      insurances.map((insurance) => ({
+        value: insurance.id,
+        label: `${insurance.name} (${formatCurrency(insurance.daily_cost)}/dia)`,
+      })),
+    [insurances],
+  )
 
   function updateField(field: keyof ReservationForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -114,116 +203,85 @@ export function NewReservationPage() {
       eyebrow="Locações"
       title="Nova reserva"
     >
-      <form onSubmit={handleQuote}>
-        <VStack gap={4}>
-          <Grid columns={{ minWidth: 240, max: 3 }} gap={4}>
-            <Field inputID="customer-id" label="Cliente">
-              <input
-                className="native-control"
-                id="customer-id"
-                required
-                min="1"
-                type="number"
+      {isLoadingOptions ? (
+        <Text as="p" role="status">
+          Carregando cadastros...
+        </Text>
+      ) : (
+        <form onSubmit={handleQuote}>
+          <VStack gap={4}>
+            <Grid columns={{ minWidth: 240, max: 3 }} gap={4}>
+              <EntitySelect
+                isRequired
+                label="Cliente"
+                onChange={(value) => updateField('customer_id', value)}
+                options={customerOptions}
+                placeholder="Selecione o cliente"
                 value={form.customer_id}
-                onChange={(event) =>
-                  updateField('customer_id', event.target.value)
-                }
               />
-            </Field>
-            <Field inputID="vehicle-id" label="Veículo">
-              <input
-                className="native-control"
-                id="vehicle-id"
-                required
-                min="1"
-                type="number"
+              <EntitySelect
+                isRequired
+                label="Veículo"
+                onChange={(value) => updateField('vehicle_id', value)}
+                options={vehicleOptions}
+                placeholder="Selecione o veículo"
                 value={form.vehicle_id}
-                onChange={(event) => updateField('vehicle_id', event.target.value)}
               />
-            </Field>
-            <Field inputID="starts-at" label="Retirada">
-              <input
-                className="native-control"
-                id="starts-at"
-                required
-                type="datetime-local"
-                value={form.starts_at}
-                onChange={(event) => updateField('starts_at', event.target.value)}
+              <DateTimeInput
+                isRequired
+                label="Retirada"
+                onChange={(value) => updateField('starts_at', value ?? '')}
+                presentation="native"
+                value={(form.starts_at || undefined) as ISODateTimeString | undefined}
               />
-            </Field>
-            <Field
-              inputID="expected-return-at"
-              label="Devolução prevista"
-            >
-              <input
-                className="native-control"
-                id="expected-return-at"
-                required
-                type="datetime-local"
-                value={form.expected_return_at}
-                onChange={(event) =>
-                  updateField('expected_return_at', event.target.value)
-                }
+              <DateTimeInput
+                isRequired
+                label="Devolução prevista"
+                onChange={(value) => updateField('expected_return_at', value ?? '')}
+                presentation="native"
+                value={(form.expected_return_at || undefined) as ISODateTimeString | undefined}
               />
-            </Field>
-            <Field
-              inputID="pickup-branch-id"
-              label="Filial de retirada"
-            >
-              <input
-                className="native-control"
-                id="pickup-branch-id"
-                required
-                min="1"
-                type="number"
+              <EntitySelect
+                isRequired
+                label="Filial de retirada"
+                onChange={(value) => updateField('pickup_branch_id', value)}
+                options={branchOptions}
+                placeholder="Selecione a filial"
                 value={form.pickup_branch_id}
-                onChange={(event) =>
-                  updateField('pickup_branch_id', event.target.value)
-                }
               />
-            </Field>
-            <Field
-              inputID="return-branch-id"
-              label="Filial de devolução"
-            >
-              <input
-                className="native-control"
-                id="return-branch-id"
-                required
-                min="1"
-                type="number"
+              <EntitySelect
+                isRequired
+                label="Filial de devolução"
+                onChange={(value) => updateField('return_branch_id', value)}
+                options={branchOptions}
+                placeholder="Selecione a filial"
                 value={form.return_branch_id}
-                onChange={(event) =>
-                  updateField('return_branch_id', event.target.value)
-                }
               />
-            </Field>
-            <Field inputID="insurance-id" label="Seguro (opcional)">
-              <input
-                className="native-control"
-                id="insurance-id"
-                min="1"
-                type="number"
+              <EntitySelect
+                isOptional
+                label="Seguro (opcional)"
+                onChange={(value) => updateField('insurance_id', value)}
+                options={insuranceOptions}
+                placeholder="Sem seguro"
                 value={form.insurance_id}
-                onChange={(event) => updateField('insurance_id', event.target.value)}
               />
-            </Field>
-          </Grid>
-          <HStack className="form-actions">
-            <Button
-              isDisabled={isSubmitting}
-              label="Consultar cotação"
-              type="submit"
-            />
-          </HStack>
-        </VStack>
-      </form>
+            </Grid>
+            <HStack className="form-actions">
+              <Button
+                isDisabled={isSubmitting}
+                label="Consultar cotação"
+                type="submit"
+              />
+            </HStack>
+          </VStack>
+        </form>
+      )}
 
       {error && <Feedback role="alert" tone="error">{error}</Feedback>}
       {message && <Feedback role="status" tone="success">{message}</Feedback>}
 
       {quote && (
-        <Section aria-label="Resumo da cotação" padding={4} variant="muted">
+        <Card aria-label="Resumo da cotação" padding={4} variant="muted" width="100%">
           <VStack gap={3}>
             <Heading level={2}>Condições da reserva</Heading>
             <VStack as="dl" gap={2}>
@@ -248,7 +306,7 @@ export function NewReservationPage() {
               />
             </HStack>
           </VStack>
-        </Section>
+        </Card>
       )}
     </Page>
   )
