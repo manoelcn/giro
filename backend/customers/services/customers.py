@@ -33,7 +33,12 @@ class CustomerService:
         end: datetime,
     ) -> bool:
         """Aplica as regras 1, 2 e 3; lança exceção se o cliente não puder alugar."""
-        customer = Customer.objects.get(pk=customer_id)
+        try:
+            customer = Customer.objects.get(pk=customer_id)
+        except Customer.DoesNotExist as exc:
+            raise CustomerNotFoundException() from exc
+        if customer.status == Customer.Status.BLOCKED:
+            return False
         licenses = list(customer.licenses.all())
 
         if not licenses:

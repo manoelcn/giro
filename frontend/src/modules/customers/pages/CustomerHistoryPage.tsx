@@ -57,14 +57,20 @@ const columns: TableColumn<RentalRow>[] = [
   },
 ];
 
-export function CustomerHistoryPage() {
+export function CustomerHistoryPage({ customerId: ownCustomerId }: { customerId?: number }) {
   const { customerId } = useParams();
+  const targetCustomerId =
+    customerId ??
+    (ownCustomerId === undefined ? undefined : String(ownCustomerId));
   const [history, setHistory] = useState<CustomerHistory | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (targetCustomerId === undefined) {
+      return;
+    }
     let active = true;
-    getCustomerHistory(Number(customerId))
+    getCustomerHistory(Number(targetCustomerId))
       .then((result) => {
         if (active) {
           setHistory(result);
@@ -78,7 +84,7 @@ export function CustomerHistoryPage() {
     return () => {
       active = false;
     };
-  }, [customerId]);
+  }, [targetCustomerId]);
 
   return (
     <CustomersPage

@@ -102,7 +102,7 @@ class RentalReturnServiceTests(TransactionTestCase):
 
     def test_inter_branch_fee_is_fixed_and_damage_is_included(self):
         self.register_entry_inspection(has_damage=True)
-        self.insurance_service.damage_costs[902] = Decimal('65.50')
+        self.insurance_service.damage_costs[2] = Decimal('65.50')
 
         result = self.return_at(self.due_at, return_branch_id=5)
 

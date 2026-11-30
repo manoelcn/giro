@@ -86,7 +86,7 @@ class RentalService:
         now: datetime | None = None,
     ) -> RentalModel:
         with transaction.atomic():
-            rental = self.repository.get(rental_id)
+            rental = self.repository.get(rental_id, for_update=True)
             if rental is None:
                 raise RentalNotFoundException()
 
@@ -97,6 +97,7 @@ class RentalService:
             rental_state.transition_to(RentalStatus.PICKED_UP)
 
             reservation = rental.reservation
+            self.vehicle_service.lock_for_update(reservation.vehicle_id)
             reservation_state = ReservationState(
                 customer_id=reservation.customer_id,
                 vehicle_id=reservation.vehicle_id,
@@ -106,7 +107,14 @@ class RentalService:
             )
             reservation_state.transition_to(ReservationStatus.FULFILLED)
 
-            if not self.customer_service.validate_eligibility(reservation.customer_id):
+            terms = self.vehicle_service.get_rental_terms(reservation.vehicle_id)
+            if not self.customer_service.validate_eligibility(
+                reservation.customer_id,
+                terms.required_license_category,
+                terms.minimum_age,
+                reservation.starts_at,
+                reservation.expected_return_at,
+            ):
                 raise CustomerIneligibleException()
 
             inspection = self.inspection_service.get(rental.pk, 'EXIT')
@@ -150,7 +158,7 @@ class RentalService:
         returned_at = now or timezone.now()
 
         with transaction.atomic():
-            rental = self.repository.get(rental_id)
+            rental = self.repository.get(rental_id, for_update=True)
             if rental is None:
                 raise RentalNotFoundException()
 
@@ -161,6 +169,7 @@ class RentalService:
             rental_state.transition_to(RentalStatus.RETURNED)
 
             reservation = rental.reservation
+            self.vehicle_service.lock_for_update(reservation.vehicle_id)
             inspection = self.inspection_service.get(rental.pk, 'ENTRY')
             if inspection is None or inspection.inspection_id != inspection_id:
                 raise PendingInspectionException()
@@ -179,11 +188,12 @@ class RentalService:
                 else Decimal('0.00')
             )
             damage_charge_amount = Decimal('0.00')
+            damage_balance_due = Decimal('0.00')
             if inspection.has_damage:
                 damage_charge_amount = to_money(
                     insurance_service.calculate_customer_damage_cost(
-                        reservation.customer_id,
-                        inspection,
+                        reservation.insurance_id,
+                        inspection.damages,
                     )
                 )
 
@@ -214,14 +224,17 @@ class RentalService:
                     late_charge_amount,
                 )
             if damage_charge_amount > 0:
-                fine_service.create(
+                settlement = fine_service.register_damage(
                     rental.pk,
                     reservation.customer_id,
-                    'DAMAGE',
                     damage_charge_amount,
                 )
+                damage_charge_amount = to_money(settlement.damage_cost)
+                damage_balance_due = to_money(
+                    settlement.damage_cost - settlement.from_deposit
+                )
 
-            self.vehicle_service.release(reservation.vehicle_id)
+            self.vehicle_service.release_rental(reservation.vehicle_id)
             rental.status = rental_state.status
             rental.returned_at = returned_at
             rental.actual_return_branch_id = return_branch_id
@@ -245,7 +258,7 @@ class RentalService:
             total_new_charges = (
                 sum(charge_amounts.values(), Decimal('0.00'))
                 + late_charge_amount
-                + damage_charge_amount
+                + damage_balance_due
             )
             return RentalReturnResult(
                 rental=rental,
@@ -262,7 +275,7 @@ class RentalService:
 
         pending_balance: Decimal | None = None
         with transaction.atomic():
-            rental = self.repository.get(rental_id)
+            rental = self.repository.get(rental_id, for_update=True)
             if rental is None:
                 raise RentalNotFoundException()
             rental_state = RentalState(
@@ -280,6 +293,9 @@ class RentalService:
             else:
                 rental.status = rental_state.status
                 rental.finalized_at = now or timezone.now()
+                self.customer_service.register_completed_rental(
+                    rental.reservation.customer_id
+                )
                 rental.save(update_fields=['status', 'finalized_at', 'updated_at'])
 
         if pending_balance is not None:

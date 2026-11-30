@@ -1,5 +1,5 @@
 from django.contrib.auth.models import AnonymousUser, User
-from django.core.checks import Warning
+from django.core.checks import Error, Warning
 from django.test import RequestFactory, TestCase, override_settings
 
 from accounts.checks import auth_bypass_check
@@ -119,8 +119,8 @@ class AuthBypassCheckTests(TestCase):
         self.assertEqual(messages[0].id, 'accounts.W001')
 
     @override_settings(GIRO_AUTH_BYPASS=True, DEBUG=False)
-    def test_warns_louder_when_bypass_is_on_outside_development(self):
+    def test_errors_when_bypass_is_on_outside_development(self):
         messages = auth_bypass_check(None)
 
-        self.assertIsInstance(messages[0], Warning)
-        self.assertEqual(messages[0].id, 'accounts.W002')
+        self.assertIsInstance(messages[0], Error)
+        self.assertEqual(messages[0].id, 'accounts.E002')

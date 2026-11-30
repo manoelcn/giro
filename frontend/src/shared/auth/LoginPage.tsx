@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@astryxdesign/core/Button'
 import { Field } from '@astryxdesign/core/Field'
+import { Link } from '@astryxdesign/core/Link'
 import { VStack } from '@astryxdesign/core/VStack'
 
 import { useAuth } from './AuthContext'
@@ -27,8 +28,11 @@ export function LoginPage() {
     setError('')
     setIsSubmitting(true)
     try {
-      await login(username, password)
-      navigate(from, { replace: true })
+      const profile = await login(username, password)
+      navigate(
+        profile.role === 'CUSTOMER' && from === '/reservations' ? '/my/history' : from,
+        { replace: true },
+      )
     } catch (requestError) {
       setError(
         requestError instanceof Error ? requestError.message : 'Não foi possível entrar.',
@@ -39,7 +43,7 @@ export function LoginPage() {
   }
 
   return (
-    <Page description="Acesse com seu usuário de funcionário." eyebrow="Giro" title="Entrar">
+    <Page description="Acesse com sua conta de funcionário ou cliente." eyebrow="Giro" title="Entrar">
       {error && (
         <Feedback role="alert" tone="error">
           {error}
@@ -69,6 +73,7 @@ export function LoginPage() {
             />
           </Field>
           <Button isDisabled={isSubmitting} label="Entrar" type="submit" />
+          <Link href="/register">Criar conta de cliente</Link>
         </VStack>
       </form>
     </Page>

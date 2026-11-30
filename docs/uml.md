@@ -43,6 +43,7 @@ classDiagram
     namespace accounts {
         class Employee
         class EmployeeRole
+        class User
     }
     namespace finance {
         class Debt
@@ -65,6 +66,7 @@ classDiagram
 
     Employee "*" --> "1" Branch : branch_id
     Employee "1" o-- "1" EmployeeRole : role
+    Customer "0..1" --> "1" User : conta de acesso opcional
 
     Debt "*" --> "1" Rental : rental_id
     Debt "*" --> "1" Customer : customer_id
@@ -233,6 +235,7 @@ classDiagram
         +birth_date: date
         +status: str «ACTIVE/BLOCKED»
         +completed_rentals: int
+        +user: User «OneToOne opcional»
         +age_on(reference_date) int
     }
     class DriverLicense {
@@ -350,6 +353,7 @@ classDiagram
 - **Polimorfismo:** `Employee.can_operate_in_branch` e `branch_scope` delegam ao perfil. O gerente opera e consulta qualquer filial (`branch_scope` devolve `None`); o atendente, só a própria.
 - `role_for(code)` devolve uma instância compartilhada de `ManagerRole` ou `AttendantRole`; por isso a multiplicidade é `*` funcionários para `1` perfil.
 - `change_role` e `deactivate` recusam quando `by` é o próprio funcionário (`SelfManagementException`).
+- O perfil `CUSTOMER` é uma conta associada ao model `Customer`, não uma subclasse de `EmployeeRole`; ele só pode consultar o próprio histórico.
 
 ## 6. finance
 
@@ -543,10 +547,6 @@ classDiagram
 | accounts | `AccessDeniedException` à `DuplicateEmployeeException` (6) |
 | finance | `DelinquentCustomerException` à `InvalidPeriodException` (8) |
 
-## Divergências encontradas ao ler o código
+## Integrações dos contratos
 
-Ficam registradas aqui para os responsáveis; nenhuma foi alterada:
-
-1. `fleet.models.RentalTerms` tem `required_license_category`, `minimum_age` e `status`, enquanto `rentals.services.ports.RentalTerms` espera `operational: bool`. O `fleet.services.VehicleService` ainda não satisfaz o port do rentals.
-2. `customers.services.CustomerService.validate_eligibility` recebe `(customer_id, required_category, minimum_age, start, end)` e lança exceções, enquanto o port do rentals chama `validate_eligibility(customer_id)` e espera um `bool`.
-3. O port do rentals chama `InsuranceService.calculate_customer_damage_cost(customer_id, inspection)`, mas a implementação do customers recebe `(insurance_id, damage_value)`.
+`fleet.services.VehicleService` converte os termos do veículo para o port de rentals; o port preserva categoria e idade mínima para validar elegibilidade. `CustomerService.validate_eligibility()` usa a mesma assinatura nos dois módulos e informa inelegibilidade por retorno ou exceção. O cálculo de dano usa `insurance_id` e o valor da avaria; o retorno entrega o custo ao `FineService.register_damage()` para abater caução e criar multa apenas pelo excedente.

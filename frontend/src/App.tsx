@@ -13,12 +13,14 @@ import { Text } from "@astryxdesign/core/Text";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 
 import { AccountRoutes } from "./modules/accounts/routes";
+import { CustomerHistoryPage } from "./modules/customers/pages/CustomerHistoryPage";
 import { CustomerRoutes } from "./modules/customers/routes";
 import { FinanceRoutes } from "./modules/finance/routes";
 import { FleetRoutes } from "./modules/fleet/routes";
 import { RentalRoutes } from "./modules/rentals/routes";
 import { useAuth } from "./shared/auth/AuthContext";
 import { AuthProvider } from "./shared/auth/AuthProvider";
+import { CustomerRegistrationPage } from "./shared/auth/CustomerRegistrationPage";
 import { LoginPage } from "./shared/auth/LoginPage";
 import { RequireAuth } from "./shared/auth/RequireAuth";
 import { navigationItems, visibleNavigation } from "./shared/navigation";
@@ -43,6 +45,7 @@ export function ApplicationShell() {
   const { pathname } = useLocation();
   const { status, employee, hasRole, logout } = useAuth();
   const isAuthenticated = status === "authenticated";
+  const isCustomer = employee?.role === "CUSTOMER";
 
   return (
     <AppShell
@@ -64,7 +67,7 @@ export function ApplicationShell() {
             <TopNavHeading
               as={InternalLink}
               heading="Giro"
-              headingHref="/reservations"
+              headingHref={isCustomer ? "/my/history" : "/reservations"}
             />
           }
           label="Navegação principal"
@@ -85,9 +88,22 @@ export function ApplicationShell() {
     >
       <Routes>
         <Route element={<LoginPage />} path="/login" />
+        <Route element={<CustomerRegistrationPage />} path="/register" />
         <Route
           element={
-            <RequireAuth>
+            <RequireAuth roles={["CUSTOMER"]}>
+              <CustomerHistoryPage
+                customerId={
+                  employee?.role === "CUSTOMER" ? employee.customer_id : undefined
+                }
+              />
+            </RequireAuth>
+          }
+          path="/my/history"
+        />
+        <Route
+          element={
+            <RequireAuth roles={["MANAGER", "ATTENDANT"]}>
               <CustomerRoutes />
             </RequireAuth>
           }
@@ -95,7 +111,7 @@ export function ApplicationShell() {
         />
         <Route
           element={
-            <RequireAuth>
+            <RequireAuth roles={["MANAGER", "ATTENDANT"]}>
               <FleetRoutes />
             </RequireAuth>
           }
@@ -103,7 +119,7 @@ export function ApplicationShell() {
         />
         <Route
           element={
-            <RequireAuth>
+            <RequireAuth roles={["MANAGER", "ATTENDANT"]}>
               <FinanceRoutes />
             </RequireAuth>
           }
@@ -111,7 +127,7 @@ export function ApplicationShell() {
         />
         <Route
           element={
-            <RequireAuth>
+            <RequireAuth roles={["MANAGER"]}>
               <AccountRoutes />
             </RequireAuth>
           }
@@ -119,7 +135,7 @@ export function ApplicationShell() {
         />
         <Route
           element={
-            <RequireAuth>
+            <RequireAuth roles={["MANAGER", "ATTENDANT"]}>
               <RentalRoutes />
             </RequireAuth>
           }

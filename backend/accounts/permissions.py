@@ -4,6 +4,7 @@ from rest_framework.permissions import BasePermission
 from accounts.domain.employee import Employee
 from accounts.domain.roles import Role
 from accounts.repositories.employee_repository import EmployeeRepository
+from customers.models import Customer
 
 
 def auth_bypass_enabled() -> bool:
@@ -31,6 +32,20 @@ def request_actor(request) -> Employee | None:
     return employee_for(request)
 
 
+def customer_for(request) -> Customer | None:
+    if hasattr(request, '_giro_customer'):
+        return request._giro_customer
+    user = getattr(request, 'user', None)
+    customer = None
+    if user is not None and user.is_authenticated:
+        customer = Customer.objects.filter(
+            user_id=user.pk,
+            status=Customer.Status.ACTIVE,
+        ).first()
+    request._giro_customer = customer
+    return customer
+
+
 def _branch_of(obj) -> int | None:
     if isinstance(obj, dict):
         return obj.get('branch_id')
@@ -46,6 +61,24 @@ class IsEmployee(BasePermission):
         if auth_bypass_enabled():
             return True
         return employee_for(request) is not None
+
+
+class IsCustomer(BasePermission):
+    message = 'Usuário sem cadastro de cliente ativo.'
+
+    def has_permission(self, request, view):
+        if auth_bypass_enabled():
+            return True
+        return customer_for(request) is not None
+
+
+class IsEmployeeOrCustomer(BasePermission):
+    message = 'É necessário um cadastro ativo para acessar este recurso.'
+
+    def has_permission(self, request, view):
+        if auth_bypass_enabled():
+            return True
+        return employee_for(request) is not None or customer_for(request) is not None
 
 
 class _RolePermission(BasePermission):

@@ -1,5 +1,5 @@
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -10,10 +10,13 @@ from accounts.api.serializers import (
     EmployeeProfileSerializer,
     EmployeeSerializer,
     EmployeeUpdateSerializer,
+    CustomerProfileSerializer,
+    CustomerRegistrationSerializer,
 )
-from accounts.domain.exceptions import InvalidCredentialsException
+from accounts.domain.exceptions import AccessDeniedException, InvalidCredentialsException
 from accounts.permissions import IsManager, request_actor
 from accounts.services import AuthService, EmployeeService
+from customers.services.accounts import CustomerAccountService
 
 
 class LoginView(TokenObtainPairView):
@@ -28,8 +31,27 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        employee = AuthService().current_employee(request.user)
+        try:
+            employee = AuthService().current_employee(request.user)
+        except AccessDeniedException:
+            customer = CustomerAccountService().current_customer(request.user)
+            return Response(CustomerProfileSerializer(customer).data)
         return Response(EmployeeProfileSerializer(employee).data)
+
+
+class CustomerRegistrationView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = CustomerRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        customer = CustomerAccountService().register(**serializer.validated_data)
+        return Response(
+            {
+                "profile": CustomerProfileSerializer(customer).data,
+            },
+            status=201,
+        )
 
 
 class EmployeeListCreateView(APIView):

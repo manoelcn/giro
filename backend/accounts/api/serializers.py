@@ -1,6 +1,9 @@
 from rest_framework import serializers
+from django.contrib.auth.password_validation import validate_password
 
 from accounts.domain.roles import Role
+from customers.api.serializers import CustomerMutationSerializer
+from django.contrib.auth import get_user_model
 
 ROLE_CHOICES = [role.value for role in Role]
 
@@ -15,6 +18,41 @@ class EmployeeProfileSerializer(serializers.Serializer):
     role = serializers.CharField(source='role.code')
     role_label = serializers.CharField(source='role.label')
     branch_id = serializers.IntegerField()
+
+
+class CustomerProfileSerializer(serializers.Serializer):
+    customer_id = serializers.IntegerField(source="pk")
+    user_id = serializers.IntegerField(source="user.pk")
+    full_name = serializers.CharField()
+    email = serializers.EmailField()
+    role = serializers.CharField(default="CUSTOMER")
+    role_label = serializers.CharField(default="Cliente")
+
+
+class CustomerRegistrationSerializer(CustomerMutationSerializer):
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        min_length=8,
+    )
+
+    def validate_password(self, value):
+        data = self.initial_data
+        user = get_user_model()(
+            username=data.get("email", ""),
+            email=data.get("email", ""),
+            first_name=data.get("full_name", ""),
+        )
+        validate_password(value, user=user)
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if not attrs["licenses"]:
+            raise serializers.ValidationError(
+                {"licenses": "Cadastre pelo menos uma CNH."}
+            )
+        return attrs
 
 
 class EmployeeSerializer(serializers.Serializer):

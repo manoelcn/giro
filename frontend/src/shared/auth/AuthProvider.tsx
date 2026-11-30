@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { fetchCurrentEmployee, requestTokens, type EmployeeProfile, type Role } from './api'
+import { fetchCurrentProfile, requestTokens, type AuthProfile, type Role } from './api'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
 import { UNAUTHORIZED_EVENT, clearTokens, getAccessToken, storeTokens } from './tokens'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [employee, setEmployee] = useState<EmployeeProfile | null>(null)
+  const [employee, setEmployee] = useState<AuthProfile | null>(null)
   const [status, setStatus] = useState<AuthStatus>(() =>
     getAccessToken() ? 'loading' : 'anonymous',
   )
@@ -21,7 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     let active = true
-    fetchCurrentEmployee()
+    fetchCurrentProfile()
       .then((profile) => {
         if (active) {
           setEmployee(profile)
@@ -48,9 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const tokens = await requestTokens(username, password)
       storeTokens(tokens.access, tokens.refresh)
       try {
-        const profile = await fetchCurrentEmployee()
+        const profile = await fetchCurrentProfile()
         setEmployee(profile)
         setStatus('authenticated')
+        return profile
       } catch (error) {
         logout()
         throw error

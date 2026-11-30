@@ -61,12 +61,16 @@ class ReservationRepository:
     def create(self, **values) -> Reservation:
         return Reservation.objects.create(**values)
 
-    def get(self, reservation_id: int) -> Reservation | None:
-        return (
-            Reservation.objects.select_related('rental')
-            .filter(pk=reservation_id)
-            .first()
-        )
+    def get(
+        self,
+        reservation_id: int,
+        *,
+        for_update: bool = False,
+    ) -> Reservation | None:
+        queryset = Reservation.objects.select_related('rental').filter(pk=reservation_id)
+        if for_update:
+            queryset = queryset.select_for_update()
+        return queryset.first()
 
     def list(self, **filters) -> QuerySet[Reservation]:
         return Reservation.objects.select_related('rental').filter(**filters).order_by('-created_at')
