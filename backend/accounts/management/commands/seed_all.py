@@ -51,6 +51,19 @@ class Command(BaseCommand):
                 employee.user_id = user.pk
                 employee.save(update_fields=['user_id'])
 
+        customer = Customer.objects.get(national_id='11111111111')
+        user, _ = user_model.objects.get_or_create(
+            username=customer.email,
+            defaults={'email': customer.email},
+        )
+        user.email = customer.email
+        user.is_active = True
+        user.set_password(DEMO_PASSWORD)
+        user.save()
+        if customer.user_id != user.pk:
+            customer.user_id = user.pk
+            customer.save(update_fields=['user_id'])
+
         admin, created = user_model.objects.get_or_create(
             username='admin',
             defaults={'email': 'admin@example.test', 'is_staff': True, 'is_superuser': True},
@@ -143,5 +156,6 @@ class Command(BaseCommand):
         self.stdout.write('  marina  -> gerente (Centro)')
         self.stdout.write('  paulo   -> atendente (Centro)')
         self.stdout.write('  rita    -> atendente (Jardins)')
+        self.stdout.write('  ana@example.test -> cliente (Ana Silva)')
         self.stdout.write('  admin   -> superusuário do Django, sem cadastro de funcionário')
         self.stdout.write('Cliente Bruno Costa ficou com multas pendentes (regras 4 e 12).')
