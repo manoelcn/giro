@@ -573,10 +573,10 @@ A divisão abaixo combina os autores confirmados pelo histórico Git e a respons
 
 | Integrante | Responsabilidade confirmada pelo git/código | Matrícula |
 | --- | --- | --- |
-| I1 – Manoel Cândido | Base técnica, módulo `rentals`, estados, reservas, locações, serviços e integração inicial | [PREENCHER] |
-| I2 – Maria Fernanda | Módulo `fleet`, subclasses de veículo, filiais, vistorias, manutenção e telas da frota | [PREENCHER] |
-| I3 – Kauã Campos | Módulo `customers`, clientes, CNH, seguros, orçamento e telas relacionadas | [PREENCHER] |
-| I4 – João Vitor Guimarães | `accounts`, autenticação JWT, permissões, `finance`, seed, documentação UML e testes | [PREENCHER] |
+| I1 – Manoel Cândido | Base técnica, módulo `rentals`, estados, reservas, locações, serviços e integração inicial | 20250032752 |
+| I2 – Maria Fernanda | Módulo `fleet`, subclasses de veículo, filiais, vistorias, manutenção e telas da frota | 20250016150 |
+| I3 – Kauã Campos | Módulo `customers`, clientes, CNH, seguros, orçamento e telas relacionadas | 20250029793 |
+| I4 – João Vitor Guimarães | `accounts`, autenticação JWT, permissões, `finance`, seed, documentação UML e testes | 20250028983 |
 
 Situações de risco:
 
