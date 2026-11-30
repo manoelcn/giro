@@ -396,4 +396,4 @@ class BaseCatalogApiTests(APITestCase):
     def test_existing_rental_api_remains_authenticated(self):
         response = self.client.get('/api/rentals')
 
-        self.assertEqual(response.status_code, 403)
+        self.assertIn(response.status_code, (401, 403))

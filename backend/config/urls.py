@@ -22,4 +22,7 @@ urlpatterns = [
     path('api/', include('rentals.api.urls')),
     path('api/fleet/', include('fleet.api.urls')),
     path('api/customers/', include('customers.api.urls')),
+    path('api/auth/', include('accounts.api.urls')),
+    path('api/accounts/', include('accounts.api.employee_urls')),
+    path('api/finance/', include('finance.api.urls')),
 ]

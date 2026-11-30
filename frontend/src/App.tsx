@@ -7,11 +7,21 @@ import {
   useLocation,
 } from "react-router-dom";
 import { AppShell } from "@astryxdesign/core/AppShell";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 
+import { AccountRoutes } from "./modules/accounts/routes";
 import { CustomerRoutes } from "./modules/customers/routes";
+import { FinanceRoutes } from "./modules/finance/routes";
 import { FleetRoutes } from "./modules/fleet/routes";
 import { RentalRoutes } from "./modules/rentals/routes";
+import { useAuth } from "./shared/auth/AuthContext";
+import { AuthProvider } from "./shared/auth/AuthProvider";
+import { LoginPage } from "./shared/auth/LoginPage";
+import { RequireAuth } from "./shared/auth/RequireAuth";
+import { navigationItems, visibleNavigation } from "./shared/navigation";
 
 type InternalLinkProps = ComponentPropsWithoutRef<"a"> & { href?: string };
 
@@ -22,13 +32,17 @@ function InternalLink({ href = "/reservations", ...props }: InternalLinkProps) {
 function App() {
   return (
     <BrowserRouter>
-      <ApplicationShell />
+      <AuthProvider>
+        <ApplicationShell />
+      </AuthProvider>
     </BrowserRouter>
   );
 }
 
-function ApplicationShell() {
+export function ApplicationShell() {
   const { pathname } = useLocation();
+  const { status, employee, hasRole, logout } = useAuth();
+  const isAuthenticated = status === "authenticated";
 
   return (
     <AppShell
@@ -36,6 +50,16 @@ function ApplicationShell() {
       height="auto"
       topNav={
         <TopNav
+          endContent={
+            isAuthenticated && employee ? (
+              <HStack gap={3}>
+                <Text as="span" color="secondary">
+                  {employee.full_name} ({employee.role_label})
+                </Text>
+                <Button label="Sair" onClick={logout} size="sm" />
+              </HStack>
+            ) : undefined
+          }
           heading={
             <TopNavHeading
               as={InternalLink}
@@ -45,50 +69,62 @@ function ApplicationShell() {
           }
           label="Navegação principal"
         >
-          <TopNavItem
-            as={InternalLink}
-            href="/reservations"
-            isSelected={pathname === "/reservations"}
-            label="Reservas"
-          />
-          <TopNavItem
-            as={InternalLink}
-            href="/reservations/new"
-            isSelected={pathname === "/reservations/new"}
-            label="Nova reserva"
-          />
-          <TopNavItem
-            as={InternalLink}
-            href="/rentals"
-            isSelected={pathname.startsWith("/rentals")}
-            label="Locações"
-          />
-          <TopNavItem
-            as={InternalLink}
-            href="/customers"
-            isSelected={pathname === "/customers"}
-            label="Clientes"
-          />
-          <TopNavItem
-            as={InternalLink}
-            href="/customers/quote"
-            isSelected={pathname === "/customers/quote"}
-            label="Orçamento"
-          />
-          <TopNavItem
-            as={InternalLink}
-            href="/fleet/vehicles"
-            isSelected={pathname.startsWith("/fleet")}
-            label="Frota"
-          />
+          {isAuthenticated &&
+            visibleNavigation(navigationItems, hasRole).map((item) => (
+              <TopNavItem
+                as={InternalLink}
+                href={item.href}
+                isSelected={item.isSelected(pathname)}
+                key={item.href}
+                label={item.label}
+              />
+            ))}
         </TopNav>
       }
       variant="surface"
     >
       <Routes>
-        <Route element={<CustomerRoutes />} path="/customers/*" />
-        <Route element={<FleetRoutes />} path="/fleet/*" />
-        <Route element={<RentalRoutes />} path="*" />
+        <Route element={<LoginPage />} path="/login" />
+        <Route
+          element={
+            <RequireAuth>
+              <CustomerRoutes />
+            </RequireAuth>
+          }
+          path="/customers/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <FleetRoutes />
+            </RequireAuth>
+          }
+          path="/fleet/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <FinanceRoutes />
+            </RequireAuth>
+          }
+          path="/finance/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <AccountRoutes />
+            </RequireAuth>
+          }
+          path="/accounts/*"
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <RentalRoutes />
+            </RequireAuth>
+          }
+          path="*"
+        />
       </Routes>
     </AppShell>
   );
