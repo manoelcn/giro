@@ -99,6 +99,7 @@ class ReservationService:
         self._validate_period(starts_at, expected_return_at)
         try:
             with transaction.atomic():
+                self.vehicle_service.lock_for_update(vehicle_id)
                 terms, quote = self._get_quote(
                     customer_id=customer_id,
                     vehicle_id=vehicle_id,
@@ -163,7 +164,7 @@ class ReservationService:
     ) -> ReservationCancellationResult:
         cancellation_at = now or timezone.now()
         with transaction.atomic():
-            reservation = self.repository.get(reservation_id)
+            reservation = self.repository.get(reservation_id, for_update=True)
             if reservation is None:
                 raise ReservationNotFoundException()
             self._validate_cancellable(reservation, cancellation_at)

@@ -36,6 +36,25 @@ class SeedAllCommandTests(TestCase):
 
         self.assertEqual(client.get('/api/auth/me/').data['role'], 'MANAGER')
 
+    def test_seeded_customer_can_log_in_and_read_profile(self):
+        self._seed()
+        customer = Customer.objects.get(national_id='11111111111')
+        client = APIClient()
+        response = client.post(
+            '/api/auth/login/',
+            {'username': 'ana@example.test', 'password': 'giro2026'},
+            format='json',
+        )
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {response.data["access"]}')
+
+        profile = client.get('/api/auth/me/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.data['role'], 'CUSTOMER')
+        self.assertEqual(profile.data['customer_id'], customer.pk)
+        self.assertEqual(customer.user.username, 'ana@example.test')
+
     def test_admin_without_employee_is_denied(self):
         self._seed()
         client = APIClient()

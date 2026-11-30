@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.apps import apps
 from django.contrib import admin
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from customers.models import BasicInsurance, Customer, FullInsurance
@@ -52,7 +52,7 @@ class VehicleServiceTests(TestCase):
         self.assertEqual(terms.minimum_deposit, Decimal('999.00'))
         self.assertEqual(terms.required_license_category, 'B')
         self.assertEqual(terms.minimum_age, 21)
-        self.assertEqual(terms.status, Vehicle.Status.AVAILABLE)
+        self.assertTrue(terms.operational)
 
     def test_vehicle_model_exposes_its_rental_terms(self):
         terms = self.vehicle.get_rental_terms()
@@ -85,8 +85,8 @@ class InspectionServiceTests(TestCase):
         saved = service.register(42, Inspection.InspectionType.EXIT, 1200, Decimal('250.00'))
 
         result = service.get(42, Inspection.InspectionType.EXIT)
-        self.assertEqual(result.pk, saved.pk)
-        self.assertEqual(result.mileage, 1200)
+        self.assertEqual(result.inspection_id, saved.pk)
+        self.assertEqual(saved.mileage, 1200)
         self.assertEqual(result.damages, Decimal('250.00'))
 
     def test_entry_inspection_flags_damage_and_sends_vehicle_to_maintenance(self):
@@ -334,6 +334,7 @@ class BaseSeedCommandTests(APITestCase):
         )
 
 
+@override_settings(GIRO_AUTH_BYPASS=True, DEBUG=True)
 class BaseCatalogApiTests(APITestCase):
     def setUp(self):
         branch = Branch.objects.create(
@@ -376,7 +377,12 @@ class BaseCatalogApiTests(APITestCase):
             '/api/customers/customers',
             '/api/customers/insurances',
         )
-        writable_paths = {'/api/fleet/vehicles', '/api/fleet/branches'}
+        writable_paths = {
+            '/api/fleet/vehicles',
+            '/api/fleet/branches',
+            '/api/customers/customers',
+            '/api/customers/insurances',
+        }
         for path in paths:
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, path)

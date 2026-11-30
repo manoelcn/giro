@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from core.api.exception_handler import giro_exception_handler
 from core.domain.exceptions import GiroException
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from customers.exceptions import (
@@ -469,6 +469,7 @@ class QuoteDiscountTests(TestCase):
             self.service.simulate(Decimal("120.00"), 9999, self.customer.pk, 3)
 
 
+@override_settings(GIRO_AUTH_BYPASS=True, DEBUG=True)
 class QuoteApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()

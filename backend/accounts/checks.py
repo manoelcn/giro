@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.checks import Warning, register
+from django.core.checks import Error, Warning, register
 
 
 @register()
@@ -8,11 +8,11 @@ def auth_bypass_check(app_configs, **kwargs):
         return []
     if not settings.DEBUG:
         return [
-            Warning(
+            Error(
                 'GIRO_AUTH_BYPASS está ativo com DEBUG=False: qualquer usuário autenticado '
                 'tem acesso de gerente.',
-                hint='Nunca use assim fora do desenvolvimento; defina GIRO_AUTH_BYPASS=0.',
-                id='accounts.W002',
+                hint='Defina GIRO_AUTH_BYPASS=0 ou ative DEBUG apenas em desenvolvimento.',
+                id='accounts.E002',
             )
         ]
     return [

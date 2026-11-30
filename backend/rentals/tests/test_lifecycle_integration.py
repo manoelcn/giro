@@ -118,7 +118,7 @@ class RentalLifecycleIntegrationTests(TransactionTestCase):
             inspection_id=902,
             inspection_type='ENTRY',
         )
-        self.vehicle_service.fail_on.add('release')
+        self.vehicle_service.fail_on.add('release_rental')
 
         with self.assertRaises(RuntimeError):
             self.rental_service.return_vehicle(

@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chooseSelector } from "../../../shared/test/astryx";
 import {
   createInsurance,
   deleteInsurance,
@@ -104,7 +105,7 @@ describe("insurance form page", () => {
     vi.mocked(createInsurance).mockResolvedValue(full);
     renderAt("/customers/insurances/new", "/customers/insurances/new", <InsuranceFormPage />);
 
-    await user.selectOptions(screen.getByLabelText("Tipo"), "FULL");
+    await chooseSelector(user, "Tipo", "Completo");
     expect(screen.queryByLabelText("Percentual do cliente (%)")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Nome"), "Completo Plus");
     await user.type(screen.getByLabelText("Custo por dia (R$)"), "55");

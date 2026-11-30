@@ -6,18 +6,26 @@ from threading import Barrier
 from django.db import close_old_connections
 from django.test import TransactionTestCase
 
+from fleet.models import Branch, Vehicle
 from rentals.domain.exceptions import ConflictingReservationException
 from rentals.domain.exceptions import DatabaseContentionException
-from rentals.services.ports import Quote, RentalTerms
+from rentals.services.ports import Quote
 from rentals.services.reservation_service import ReservationService
-from rentals.tests.fakes import FakeQuoteService, FakeVehicleService
+from rentals.tests.fakes import FakeQuoteService
+from fleet.services.vehicles import VehicleService
 
 
 class ReservationConcurrencyTests(TransactionTestCase):
     reset_sequences = True
 
     def test_one_hundred_simultaneous_pairs_never_confirm_both_reservations(self):
-        vehicle_service = FakeVehicleService()
+        branch = Branch.objects.create(
+            name="Concorrência",
+            address="Rua A",
+            city="São Paulo",
+            state="SP",
+        )
+        vehicle_service = VehicleService()
         quote_service = FakeQuoteService()
         quote_service.result = Quote(
             daily_rate=Decimal('120.00'),
@@ -62,10 +70,12 @@ class ReservationConcurrencyTests(TransactionTestCase):
             return sum(results)
 
         for vehicle_id in range(1000, 1100):
-            vehicle_service.terms[vehicle_id] = RentalTerms(
-                daily_rate=Decimal('120.00'),
-                minimum_deposit=Decimal('300.00'),
-                operational=True,
+            Vehicle.objects.create(
+                pk=vehicle_id,
+                plate=f"{vehicle_id:07d}",
+                model="Hatch",
+                year=2025,
+                branch=branch,
             )
             confirmed_per_pair.append(attempt_pair(vehicle_id))
 

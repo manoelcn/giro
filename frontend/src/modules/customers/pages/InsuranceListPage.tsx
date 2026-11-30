@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -23,9 +23,11 @@ function details(insurance: Insurance): string {
 }
 
 export function InsuranceListPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [insurances, setInsurances] = useState<Insurance[]>([]);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState((location.state as { message?: string } | null)?.message ?? "");
   const [isLoading, setIsLoading] = useState(true);
 
   const [reloadCount, setReloadCount] = useState(0);
@@ -125,9 +127,12 @@ export function InsuranceListPage() {
       title="Seguros"
     >
       <HStack>
-        <Link className="fleet-action-link" to="/customers/insurances/new">
-          Novo seguro
-        </Link>
+        <Button
+          label="Cadastrar novo seguro"
+          onClick={() => navigate("/customers/insurances/new")}
+          type="button"
+          variant="secondary"
+        />
       </HStack>
       {error && (
         <Feedback role="alert" tone="error">

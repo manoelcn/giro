@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
-import { Field } from '@astryxdesign/core/Field'
+import { Card } from '@astryxdesign/core/Card'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 
@@ -14,27 +15,71 @@ import {
   type Reservation,
   type ReservationList,
 } from '../api/reservations'
+import {
+  formatRentalStatusOrPending,
+  reservationStatusLabel,
+} from '../../../shared/statusLabels'
+import { EntitySelect } from '../../../shared/ui/EntitySelect'
 import { Feedback, Page } from '../../../shared/ui/Page'
+
+type ReservationTableRow = Reservation & Record<string, unknown>
+
+const columns: TableColumn<ReservationTableRow>[] = [
+  { key: 'id', header: 'Reserva' },
+  {
+    key: 'status',
+    header: 'Situação',
+    renderCell: (reservation) => (
+      <Badge
+        label={reservationStatusLabel(reservation.status)}
+        variant={reservation.status === 'CANCELED' ? 'neutral' : 'info'}
+      />
+    ),
+  },
+  {
+    key: 'rental_id',
+    header: 'Locação',
+    renderCell: (reservation) =>
+      formatRentalStatusOrPending(reservation.rental_status),
+  },
+  {
+    key: 'quoted_total',
+    header: 'Total',
+    renderCell: (reservation) => `R$ ${reservation.quoted_total}`,
+  },
+  {
+    key: 'starts_at',
+    header: 'Retirada',
+    renderCell: (reservation) => new Date(reservation.starts_at).toLocaleString('pt-BR'),
+  },
+  {
+    key: 'expected_return_at',
+    header: 'Devolução prevista',
+    renderCell: (reservation) =>
+      new Date(reservation.expected_return_at).toLocaleString('pt-BR'),
+  },
+]
 
 function ReservationDetails({ reservation }: { reservation: Reservation }) {
   return (
-    <VStack
-      as="article"
+    <Card
       aria-label={`Reserva #${reservation.id}`}
-      className="reservation-result"
-      gap={2}
+      padding={4}
+      width="100%"
     >
-      <Heading level={2}>Reserva #{reservation.id}</Heading>
-      <HStack gap={2} wrap="wrap">
-        <Text as="p">Situação:</Text>
-        <Badge
-          label={reservation.status}
-          variant={reservation.status === 'CANCELED' ? 'neutral' : 'info'}
-        />
-      </HStack>
-      <Text as="p">Locação: {reservation.rental_status ?? 'Ainda não iniciada'}</Text>
-      <Text as="p">Total: R$ {reservation.quoted_total}</Text>
-    </VStack>
+      <VStack as="article" gap={2}>
+        <Heading level={2}>Reserva #{reservation.id}</Heading>
+        <HStack gap={2} wrap="wrap">
+          <Text as="p">Situação:</Text>
+          <Badge
+            label={reservationStatusLabel(reservation.status)}
+            variant={reservation.status === 'CANCELED' ? 'neutral' : 'info'}
+          />
+        </HStack>
+        <Text as="p">Locação: {formatRentalStatusOrPending(reservation.rental_status)}</Text>
+        <Text as="p">Total: R$ {reservation.quoted_total}</Text>
+      </VStack>
+    </Card>
   )
 }
 
@@ -72,6 +117,16 @@ export function ReservationListPage() {
     }
   }, [])
 
+  const reservationOptions = useMemo(() => {
+    if (!reservations) {
+      return []
+    }
+    return reservations.results.map((item) => ({
+      value: item.id,
+      label: `Reserva #${item.id} · ${reservationStatusLabel(item.status)} · ${new Date(item.starts_at).toLocaleString('pt-BR')}`,
+    }))
+  }, [reservations])
+
   async function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -96,17 +151,14 @@ export function ReservationListPage() {
       <form onSubmit={handleLookup}>
         <VStack gap={4}>
           <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
-            <Field inputID="reservation-id" label="Número da reserva">
-              <input
-                className="native-control"
-                id="reservation-id"
-                required
-                min="1"
-                type="number"
-                value={reservationId}
-                onChange={(event) => setReservationId(event.target.value)}
-              />
-            </Field>
+            <EntitySelect
+              isRequired
+              label="Reserva"
+              onChange={setReservationId}
+              options={reservationOptions}
+              placeholder={isLoading ? 'Carregando...' : 'Selecione a reserva'}
+              value={reservationId}
+            />
           </Grid>
           <HStack className="form-actions">
             <Button label="Buscar reserva" type="submit" />
@@ -120,13 +172,14 @@ export function ReservationListPage() {
       {!isLoading && reservations && (
         <VStack as="section" aria-label="Lista de reservas" gap={2}>
           <Heading level={2}>Reservas cadastradas ({reservations.count})</Heading>
-          {reservations.results.length === 0 ? (
-            <Text as="p">Nenhuma reserva encontrada.</Text>
-          ) : (
-            reservations.results.map((item) => (
-              <ReservationDetails key={item.id} reservation={item} />
-            ))
-          )}
+          <Table
+            columns={columns}
+            data={reservations.results as ReservationTableRow[]}
+            emptyState={<Text as="p">Nenhuma reserva encontrada.</Text>}
+            hasHover
+            idKey="id"
+            rowCount={reservations.count}
+          />
         </VStack>
       )}
     </Page>

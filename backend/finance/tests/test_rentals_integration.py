@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.test import TestCase
 
 from finance.domain.exceptions import DelinquentCustomerException
-from finance.models import Deposit, Fine
+from finance.models import Charge, Deposit, Fine
 from finance.services import FinanceQuery, FineService, PaymentService
 from rentals.domain.enums import RentalStatus
 from rentals.domain.exceptions import InsufficientDepositException, PendingBalanceException
@@ -96,6 +96,33 @@ class RentalsWithRealFinanceTests(TestCase):
         self.assertEqual(deposit.amount_released, Decimal('65.00'))
         self.assertEqual(deposit.branch_id, 3)
         self.assertFalse(self.query.customer_has_pending(41))
+
+    def test_return_applies_damage_to_real_deposit_without_creating_a_fine(self):
+        rental = self._create_rental()
+        self.payments.register_deposit(rental.pk, Decimal('600.00'), 'CARD')
+        self.inspections.inspections[(rental.pk, 'ENTRY')] = Inspection(
+            inspection_id=902,
+            inspection_type='ENTRY',
+            has_damage=True,
+            damages=Decimal('150.00'),
+        )
+        self.rental_service.pick_up(rental.pk, inspection_id=901, now=self.starts_at)
+
+        result = self.rental_service.return_vehicle(
+            rental.pk,
+            inspection_id=902,
+            return_branch_id=3,
+            now=self.expected_return_at,
+        )
+
+        self.assertEqual(result.damage_charge_amount, Decimal('150.00'))
+        self.assertEqual(result.balance_due, Decimal('435.00'))
+        self.assertFalse(Fine.objects.filter(rental_id=rental.pk).exists())
+        damage_charge = Charge.objects.get(
+            rental_id=rental.pk,
+            charge_type='DAMAGE_REPAIR',
+        )
+        self.assertEqual(damage_charge.status, Charge.Status.PAID)
 
     def test_pickup_is_blocked_without_real_deposit(self):
         rental = self._create_rental()

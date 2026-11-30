@@ -14,6 +14,7 @@ from rentals.domain.exceptions import (
 )
 from rentals.models import Rental, Reservation
 from rentals.services.ports import Inspection
+from rentals.services.ports import RentalTerms
 from rentals.services.rental_service import RentalService
 from rentals.tests.fakes import (
     FakeCustomerService,
@@ -47,6 +48,11 @@ class PickupTests(APITestCase):
             deposit_required_snapshot=Decimal('300.00'),
         )
         self.vehicle_service = FakeVehicleService()
+        self.vehicle_service.terms[12] = RentalTerms(
+            daily_rate=Decimal('120.00'),
+            minimum_deposit=Decimal('300.00'),
+            operational=True,
+        )
         self.inspection_service = FakeInspectionService()
         self.customer_service = FakeCustomerService()
         self.finance_service = FakeFinanceService()

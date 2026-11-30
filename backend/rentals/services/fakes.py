@@ -1,10 +1,17 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
 from django.db import transaction
 
 from rentals.services.ports import Inspection, Quote, RentalTerms
+
+
+@dataclass(frozen=True)
+class FakeDamageSettlement:
+    damage_cost: Decimal
+    from_deposit: Decimal
 
 
 class _FaultInjectable:
@@ -27,12 +34,19 @@ class FakeVehicleService(_FaultInjectable):
         self._raise_if_configured('get_rental_terms')
         return self.terms[vehicle_id]
 
+    def lock_for_update(self, vehicle_id: int) -> None:
+        self._raise_if_configured('lock_for_update')
+
     def mark_rented(self, vehicle_id: int) -> None:
         self._raise_if_configured('mark_rented')
         transaction.on_commit(lambda: self.rented_vehicle_ids.add(vehicle_id))
 
     def release(self, vehicle_id: int) -> None:
         self._raise_if_configured('release')
+        transaction.on_commit(lambda: self.rented_vehicle_ids.discard(vehicle_id))
+
+    def release_rental(self, vehicle_id: int) -> None:
+        self._raise_if_configured('release_rental')
         transaction.on_commit(lambda: self.rented_vehicle_ids.discard(vehicle_id))
 
     def available_equivalents(
@@ -59,10 +73,22 @@ class FakeCustomerService(_FaultInjectable):
     def __init__(self) -> None:
         super().__init__()
         self.ineligible_customer_ids: set[int] = set()
+        self.completed_rentals: dict[int, int] = defaultdict(int)
 
-    def validate_eligibility(self, customer_id: int) -> bool:
+    def validate_eligibility(
+        self,
+        customer_id: int,
+        required_category: str | None = None,
+        minimum_age: int | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> bool:
         self._raise_if_configured('validate_eligibility')
         return customer_id not in self.ineligible_customer_ids
+
+    def register_completed_rental(self, customer_id: int) -> None:
+        self._raise_if_configured('register_completed_rental')
+        self.completed_rentals[customer_id] += 1
 
 
 class FakeQuoteService(_FaultInjectable):
@@ -94,11 +120,11 @@ class FakeInsuranceService(_FaultInjectable):
 
     def calculate_customer_damage_cost(
         self,
-        customer_id: int,
-        inspection: Inspection,
+        insurance_id: int | None,
+        damage_value: Decimal,
     ) -> Decimal:
         self._raise_if_configured('calculate_customer_damage_cost')
-        return self.damage_costs.get(inspection.inspection_id, Decimal('0.00'))
+        return self.damage_costs.get(insurance_id, damage_value)
 
 
 class FakeFinanceService(_FaultInjectable):
@@ -141,6 +167,32 @@ class FakeFinanceService(_FaultInjectable):
     ) -> int:
         self._raise_if_configured('create')
         return self.create_pending_charge(rental_id, customer_id, fine_type, amount)
+
+    def register_damage(
+        self,
+        rental_id: int,
+        customer_id: int,
+        damage_cost: Decimal,
+    ) -> FakeDamageSettlement:
+        self._raise_if_configured('register_damage')
+        from_deposit = min(self.deposits[rental_id], damage_cost)
+        excess = damage_cost - from_deposit
+
+        def persist_damage() -> None:
+            self.deposits[rental_id] -= from_deposit
+            if from_deposit > Decimal('0.00'):
+                self.charges.append(
+                    (rental_id, customer_id, 'DAMAGE_REPAIR', from_deposit)
+                )
+            if excess > Decimal('0.00'):
+                self.charges.append((rental_id, customer_id, 'DAMAGE', excess))
+                self.balances_due[rental_id] += excess
+
+        transaction.on_commit(persist_damage)
+        return FakeDamageSettlement(
+            damage_cost=damage_cost,
+            from_deposit=from_deposit,
+        )
 
     def balance_due(self, rental_id: int) -> Decimal:
         self._raise_if_configured('balance_due')

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from fleet.models import Inspection
+from rentals.services.ports import Inspection as RentalInspection
 
 
 class InspectionService:
@@ -20,8 +21,16 @@ class InspectionService:
             damage_description=damage_description,
         )
 
-    def get(self, rental_id: int, inspection_type: str) -> Inspection | None:
-        return Inspection.objects.filter(
+    def get(self, rental_id: int, inspection_type: str) -> RentalInspection | None:
+        inspection = Inspection.objects.filter(
             rental_id=rental_id,
             inspection_type=inspection_type,
         ).first()
+        if inspection is None:
+            return None
+        return RentalInspection(
+            inspection_id=inspection.pk,
+            inspection_type=inspection.inspection_type,
+            has_damage=inspection.has_damage,
+            damages=inspection.damages,
+        )

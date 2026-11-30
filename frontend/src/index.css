@@ -43,11 +43,6 @@
   padding-block-start: var(--spacing-2);
 }
 
-.reservation-result {
-  border-block-end: var(--border-width) solid var(--color-border);
-  padding-block: var(--spacing-3);
-}
-
 .fleet-nav {
   border-block-end: var(--border-width) solid var(--color-border);
   padding-block-end: var(--spacing-2);

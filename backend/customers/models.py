@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings
 from core.domain.money import to_money
 from django.db import models
 
@@ -18,6 +19,13 @@ class Customer(models.Model):
         max_length=8, choices=Status.choices, default=Status.ACTIVE
     )
     completed_rentals = models.PositiveIntegerField(default=0)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="customer_profile",
+    )
 
     def __str__(self):
         return self.full_name

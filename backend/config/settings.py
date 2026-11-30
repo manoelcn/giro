@@ -15,20 +15,44 @@ from pathlib import Path
 from datetime import timedelta
 from decimal import Decimal
 
+from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
+
+
+def env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in ('1', 'true', 'yes', 'on'):
+        return True
+    if normalized in ('0', 'false', 'no', 'off'):
+        return False
+    raise ImproperlyConfigured(f'{name} deve ser um valor booleano.')
+
+
+def env_path(name: str, default: str) -> Path:
+    path = Path(os.environ.get(name, default))
+    return path if path.is_absolute() else BASE_DIR / path
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-#b0=7&$vupax)6wwsqpsghiw%6)65_01b%0041(*!ec-&z2b#4'
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('Defina SECRET_KEY no ambiente ou em backend/.env.')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+DEBUG = env_bool('DEBUG', False)
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -86,13 +110,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': env_path('SQLITE_DATABASE', 'db.sqlite3'),
         'TEST': {
-            'NAME': BASE_DIR / 'test_db.sqlite3',
+            'NAME': env_path('SQLITE_TEST_DATABASE', 'test_db.sqlite3'),
         },
         'OPTIONS': {
             'transaction_mode': 'IMMEDIATE',
-            'timeout': 20,
+            'timeout': int(os.environ.get('SQLITE_TIMEOUT', '20')),
         },
     }
 }
@@ -139,7 +163,7 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-RENTALS_INTER_BRANCH_FEE = Decimal('79.99')
+RENTALS_INTER_BRANCH_FEE = Decimal(os.environ.get('RENTALS_INTER_BRANCH_FEE', '79.99'))
 
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'core.api.exception_handler.giro_exception_handler',
@@ -149,13 +173,19 @@ REST_FRAMEWORK = {
     ),
 }
 
-# Desliga as permissões por perfil/filial (IsManager, IsAttendant, IsSameBranch...).
-# Ligado por padrão para não quebrar o desenvolvimento dos outros módulos;
-# use GIRO_AUTH_BYPASS=0 para aplicar as regras reais. Enquanto ativo, os
-# system checks accounts.W001/W002 avisam em todo runserver/check.
-GIRO_AUTH_BYPASS = os.environ.get('GIRO_AUTH_BYPASS', '1').strip().lower() in ('1', 'true', 'yes')
+# Desliga as permissões por perfil/filial (IsManager, IsAttendant, IsSameBranch...)
+# somente quando explicitamente ativado para desenvolvimento local.
+GIRO_AUTH_BYPASS = env_bool('GIRO_AUTH_BYPASS', False)
+if GIRO_AUTH_BYPASS and not DEBUG:
+    raise ImproperlyConfigured(
+        'GIRO_AUTH_BYPASS só pode ser ativado em ambiente de desenvolvimento (DEBUG=True).'
+    )
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'ACCESS_TOKEN_LIFETIME': timedelta(
+        hours=int(os.environ.get('JWT_ACCESS_TOKEN_HOURS', '8')),
+    ),
+    'REFRESH_TOKEN_LIFETIME': timedelta(
+        days=int(os.environ.get('JWT_REFRESH_TOKEN_DAYS', '1')),
+    ),
 }

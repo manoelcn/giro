@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { ApplicationShell } from '../../../App'
 import { navigationItems, visibleNavigation, type NavigationItem } from '../../navigation'
 import { AuthProvider } from '../AuthProvider'
 import { LoginPage } from '../LoginPage'
+import { CustomerRegistrationPage } from '../CustomerRegistrationPage'
 import { RequireAuth } from '../RequireAuth'
 
 const manager = {
@@ -34,6 +35,15 @@ function renderWithAuth(initialPath: string) {
       <AuthProvider>
         <Routes>
           <Route element={<LoginPage />} path="/login" />
+          <Route element={<CustomerRegistrationPage />} path="/register" />
+          <Route
+            element={
+              <RequireAuth roles={['CUSTOMER']}>
+                <p>Histórico do cliente</p>
+              </RequireAuth>
+            }
+            path="/my/history"
+          />
           <Route
             element={
               <RequireAuth>
@@ -109,6 +119,56 @@ describe('authentication', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
     expect(localStorage.getItem('access_token')).toBeNull()
+  })
+
+  it('registers a customer, signs in, and opens their history', async () => {
+    const customer = {
+      customer_id: 3,
+      user_id: 12,
+      full_name: 'Carla Souza',
+      email: 'carla@example.test',
+      role: 'CUSTOMER',
+      role_label: 'Cliente',
+    }
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/auth/customer/register/') {
+        return jsonResponse(201, { profile: customer })
+      }
+      if (url === '/api/auth/login/') {
+        return jsonResponse(200, { access: 'customer-token', refresh: 'refresh-token' })
+      }
+      return jsonResponse(200, customer)
+    })
+    const user = userEvent.setup()
+    renderWithAuth('/register')
+
+    await user.type(screen.getByLabelText(/Nome completo/), 'Carla Souza')
+    await user.type(screen.getByLabelText(/CPF/), '44444444444')
+    await user.type(screen.getByLabelText(/E-mail/), 'carla@example.test')
+    await user.type(screen.getByLabelText(/Telefone/), '11993334444')
+    fireEvent.change(screen.getByLabelText(/Data de nascimento/), {
+      target: { value: '1992-03-01' },
+    })
+    await user.type(screen.getByLabelText(/Número da CNH/), 'CNH-CARLA')
+    fireEvent.change(screen.getByLabelText(/Validade da CNH/), {
+      target: { value: '2035-01-01' },
+    })
+    await user.type(screen.getByLabelText(/^Senha/), 'Difficult-Password-123!')
+    await user.type(
+      screen.getByLabelText(/Confirmar senha/),
+      'Difficult-Password-123!',
+    )
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }))
+
+    expect(await screen.findByText('Histórico do cliente')).toBeInTheDocument()
+    expect(localStorage.getItem('access_token')).toBe('customer-token')
+    const registration = fetchMock.mock.calls.find(
+      ([url]) => url === '/api/auth/customer/register/',
+    )
+    expect(JSON.parse(registration?.[1].body as string)).toMatchObject({
+      email: 'carla@example.test',
+      licenses: [{ number: 'CNH-CARLA', category: 'B', expires_on: '2035-01-01' }],
+    })
   })
 
   it('discards the token when the user has no employee record', async () => {

@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@astryxdesign/core/Button";
-import { Field } from "@astryxdesign/core/Field";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
 
 import {
   createInsurance,
@@ -13,9 +16,9 @@ import {
   type InsuranceInput,
   type InsuranceType,
 } from "../api/customers";
-import { CustomersPage } from "../components/CustomersPage";
 import { errorMessage, fieldMessage } from "../format";
-import { Feedback } from "../../../shared/ui/Page";
+import { toNumberValue } from "../../../shared/form/numbers";
+import { Feedback, Page } from "../../../shared/ui/Page";
 
 type InsuranceForm = {
   name: string;
@@ -115,7 +118,9 @@ export function InsuranceFormPage() {
       } else {
         await updateInsurance(Number(insuranceId), toInput(form));
       }
-      navigate("/customers/insurances");
+      navigate("/customers/insurances", {
+        state: { message: isEditing ? "Seguro atualizado com sucesso." : "Seguro cadastrado com sucesso." },
+      });
     } catch (requestError) {
       setError(requestError);
     } finally {
@@ -132,8 +137,9 @@ export function InsuranceFormPage() {
   ].some((field) => fieldMessage(error, field));
 
   return (
-    <CustomersPage
+    <Page
       description="O tipo define quanto do prejuízo de uma avaria fica com o cliente."
+      eyebrow="Clientes"
       title={isEditing ? "Editar seguro" : "Novo seguro"}
     >
       {loadError && (
@@ -142,122 +148,81 @@ export function InsuranceFormPage() {
         </Feedback>
       )}
       <form onSubmit={handleSubmit}>
-        <VStack gap={4}>
+        <FormLayout>
           <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
-            <Field inputID="insurance-name" label="Nome" status={status(error, "name")}>
-              <input
-                className="native-control"
-                id="insurance-name"
-                required
-                value={form.name}
-                onChange={(event) => updateField("name", event.target.value)}
-              />
-            </Field>
-            <Field inputID="insurance-type" label="Tipo">
-              <select
-                className="native-control"
-                disabled={isEditing}
-                id="insurance-type"
-                value={form.insurance_type}
-                onChange={(event) =>
-                  updateField("insurance_type", event.target.value as InsuranceType)
+            <TextInput
+              isRequired
+              label="Nome"
+              onChange={(value) => updateField("name", value)}
+              status={status(error, "name")}
+              value={form.name}
+            />
+            <Selector
+              isDisabled={isEditing}
+              isRequired
+              label="Tipo"
+              onChange={(value) => {
+                if (value === "BASIC" || value === "FULL") {
+                  updateField("insurance_type", value);
                 }
-              >
-                <option value="BASIC">Básico</option>
-                <option value="FULL">Completo</option>
-              </select>
-            </Field>
-            <Field
-              inputID="insurance-daily-cost"
+              }}
+              options={[
+                { value: "BASIC", label: "Básico" },
+                { value: "FULL", label: "Completo" },
+              ]}
+              value={form.insurance_type}
+            />
+            <TextInput
+              inputMode="decimal"
+              isRequired
               label="Custo por dia (R$)"
+              onChange={(value) => updateField("daily_cost", value)}
               status={status(error, "daily_cost")}
-            >
-              <input
-                className="native-control"
-                id="insurance-daily-cost"
-                min="0"
-                required
-                step="0.01"
-                type="number"
-                value={form.daily_cost}
-                onChange={(event) => updateField("daily_cost", event.target.value)}
-              />
-            </Field>
-            <Field
-              inputID="insurance-deductible"
+              value={form.daily_cost}
+            />
+            <TextInput
+              inputMode="decimal"
+              isRequired
               label="Franquia (R$)"
+              onChange={(value) => updateField("deductible", value)}
               status={status(error, "deductible")}
-            >
-              <input
-                className="native-control"
-                id="insurance-deductible"
-                min="0"
-                required
-                step="0.01"
-                type="number"
-                value={form.deductible}
-                onChange={(event) => updateField("deductible", event.target.value)}
-              />
-            </Field>
-            <Field
-              inputID="insurance-coverage"
+              value={form.deductible}
+            />
+            <TextInput
+              inputMode="decimal"
+              isRequired
               label="Cobertura máxima (R$)"
+              onChange={(value) => updateField("coverage_limit", value)}
               status={status(error, "coverage_limit")}
-            >
-              <input
-                className="native-control"
-                id="insurance-coverage"
-                min="0"
-                required
-                step="0.01"
-                type="number"
-                value={form.coverage_limit}
-                onChange={(event) => updateField("coverage_limit", event.target.value)}
-              />
-            </Field>
+              value={form.coverage_limit}
+            />
             {form.insurance_type === "BASIC" ? (
-              <Field
+              <NumberInput
                 description="Parte da avaria paga pelo cliente."
-                inputID="insurance-share"
+                isRequired
                 label="Percentual do cliente (%)"
+                max={100}
+                min={0}
+                onChange={(value) =>
+                  updateField("customer_share_percent", String(value))
+                }
                 status={status(error, "customer_share_percent")}
-              >
-                <input
-                  className="native-control"
-                  id="insurance-share"
-                  max="100"
-                  min="0"
-                  required
-                  step="0.01"
-                  type="number"
-                  value={form.customer_share_percent}
-                  onChange={(event) =>
-                    updateField("customer_share_percent", event.target.value)
-                  }
-                />
-              </Field>
+                step={0.01}
+                units="%"
+                value={toNumberValue(form.customer_share_percent)}
+              />
             ) : (
               <>
-                <Field inputID="insurance-third-party" label="Cobertura de terceiros">
-                  <input
-                    checked={form.third_party_coverage}
-                    id="insurance-third-party"
-                    type="checkbox"
-                    onChange={(event) =>
-                      updateField("third_party_coverage", event.target.checked)
-                    }
-                  />
-                </Field>
-                <Field inputID="insurance-roadside" label="Assistência 24h">
-                  <input
-                    checked={form.roadside_assistance}
-                    id="insurance-roadside"
-                    type="checkbox"
-                    onChange={(event) =>
-                      updateField("roadside_assistance", event.target.checked)
-                    }
-                  />
-                </Field>
+                <Switch
+                  label="Cobertura de terceiros"
+                  onChange={(checked) => updateField("third_party_coverage", checked)}
+                  value={form.third_party_coverage}
+                />
+                <Switch
+                  label="Assistência 24h"
+                  onChange={(checked) => updateField("roadside_assistance", checked)}
+                  value={form.roadside_assistance}
+                />
               </>
             )}
           </Grid>
@@ -266,15 +231,21 @@ export function InsuranceFormPage() {
               {errorMessage(error, "Não foi possível salvar o seguro.")}
             </Feedback>
           )}
-          <HStack className="form-actions">
+          <HStack className="form-actions" gap={3}>
+            <Button
+              label="Voltar"
+              onClick={() => navigate("/customers/insurances")}
+              type="button"
+              variant="secondary"
+            />
             <Button
               isDisabled={isSubmitting}
               label={isEditing ? "Salvar alterações" : "Cadastrar seguro"}
               type="submit"
             />
           </HStack>
-        </VStack>
+        </FormLayout>
       </form>
-    </CustomersPage>
+    </Page>
   );
 }

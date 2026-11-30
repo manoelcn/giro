@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { Field } from "@astryxdesign/core/Field";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Section } from "@astryxdesign/core/Section";
+import { Card } from "@astryxdesign/core/Card";
 import { VStack } from "@astryxdesign/core/VStack";
 
 import {
@@ -15,13 +18,9 @@ import {
   type Insurance,
   type Quote,
 } from "../api/customers";
-import { CustomersPage } from "../components/CustomersPage";
-import {
-  errorMessage,
-  formatCurrency,
-  formatPercent,
-} from "../format";
-import { Feedback } from "../../../shared/ui/Page";
+import { errorMessage, formatCurrency, formatPercent } from "../format";
+import { toNumberValue } from "../../../shared/form/numbers";
+import { Feedback, Page } from "../../../shared/ui/Page";
 
 interface QuoteForm {
   customer_id: string;
@@ -110,76 +109,57 @@ export function QuoteSimulatorPage() {
   }
 
   return (
-    <CustomersPage
+    <Page
       description="Simule o valor da locação com seguro e descontos."
+      eyebrow="Clientes"
       title="Simulador de orçamento"
     >
       <form onSubmit={handleSubmit}>
-        <VStack gap={4}>
+        <FormLayout>
           <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
-            <Field inputID="quote-customer" label="Cliente">
-              <select
-                className="native-control"
-                id="quote-customer"
-                required
-                value={form.customer_id}
-                onChange={(event) =>
-                  updateField("customer_id", event.target.value)
-                }
-              >
-                <option value="">Selecione</option>
-                {customers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.full_name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field inputID="quote-insurance" label="Seguro (opcional)">
-              <select
-                className="native-control"
-                id="quote-insurance"
-                value={form.insurance_id}
-                onChange={(event) =>
-                  updateField("insurance_id", event.target.value)
-                }
-              >
-                <option value="">Sem seguro</option>
-                {insurances.map((insurance) => (
-                  <option key={insurance.id} value={insurance.id}>
-                    {insurance.name} ({formatCurrency(insurance.daily_cost)}
-                    /dia)
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field inputID="quote-daily-rate" label="Diária (R$)">
-              <input
-                className="native-control"
-                id="quote-daily-rate"
-                min="0"
-                required
-                step="0.01"
-                type="number"
-                value={form.daily_rate}
-                onChange={(event) =>
-                  updateField("daily_rate", event.target.value)
-                }
-              />
-            </Field>
-            <Field inputID="quote-days" label="Dias de locação">
-              <input
-                className="native-control"
-                id="quote-days"
-                max="365"
-                min="1"
-                required
-                type="number"
-                value={form.days}
-                onChange={(event) => updateField("days", event.target.value)}
-              />
-            </Field>
+            <Selector
+              isRequired
+              label="Cliente"
+              onChange={(value) => updateField("customer_id", value ?? "")}
+              options={customers.map((customer) => ({
+                value: String(customer.id),
+                label: customer.full_name,
+              }))}
+              placeholder="Selecione"
+              value={form.customer_id || undefined}
+            />
+            <Selector
+              isOptional
+              label="Seguro (opcional)"
+              onChange={(value) => updateField("insurance_id", value ?? "")}
+              options={insurances.map((insurance) => ({
+                value: String(insurance.id),
+                label: `${insurance.name} (${formatCurrency(insurance.daily_cost)}/dia)`,
+              }))}
+              placeholder="Sem seguro"
+              value={form.insurance_id || undefined}
+            />
+            <TextInput
+              inputMode="decimal"
+              isRequired
+              label="Diária (R$)"
+              onChange={(value) => updateField("daily_rate", value)}
+              value={form.daily_rate}
+            />
+            <NumberInput
+              isRequired
+              label="Dias de locação"
+              max={365}
+              min={1}
+              onChange={(value) => updateField("days", String(value))}
+              value={toNumberValue(form.days)}
+            />
           </Grid>
+          {error && (
+            <Feedback role="alert" tone="error">
+              {error}
+            </Feedback>
+          )}
           <HStack className="form-actions">
             <Button
               isDisabled={isSubmitting}
@@ -187,17 +167,11 @@ export function QuoteSimulatorPage() {
               type="submit"
             />
           </HStack>
-        </VStack>
+        </FormLayout>
       </form>
 
-      {error && (
-        <Feedback role="alert" tone="error">
-          {error}
-        </Feedback>
-      )}
-
       {quote && (
-        <Section aria-label="Resumo do orçamento" padding={4} variant="muted">
+        <Card aria-label="Resumo do orçamento" padding={4} variant="muted" width="100%">
           <VStack gap={3}>
             <Heading level={2}>Orçamento</Heading>
             <VStack as="dl" gap={2}>
@@ -225,8 +199,8 @@ export function QuoteSimulatorPage() {
               </HStack>
             </VStack>
           </VStack>
-        </Section>
+        </Card>
       )}
-    </CustomersPage>
+    </Page>
   );
 }

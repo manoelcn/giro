@@ -1,10 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Field } from "@astryxdesign/core/Field";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { usePowerSearchConfig } from "@astryxdesign/core/PowerSearch";
+import {
+  Table,
+  type TableColumn,
+  toSearchFilters,
+  useTableFiltering,
+  useTableFilterState,
+} from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
@@ -19,18 +25,43 @@ import { CustomersPage } from "../components/CustomersPage";
 import { errorMessage, formatCpf } from "../format";
 import { Feedback } from "../../../shared/ui/Page";
 
+const customerSearchFields = [
+  { key: "full_name", type: "string", label: "Nome" },
+  { key: "national_id", type: "string", label: "CPF" },
+  { key: "email", type: "string", label: "E-mail" },
+  { key: "phone", type: "string", label: "Telefone" },
+  {
+    key: "status",
+    type: "enum",
+    label: "Situação",
+    enumValues: [
+      { value: "ACTIVE", label: "Ativo" },
+      { value: "BLOCKED", label: "Bloqueado" },
+    ],
+  },
+] as const;
+
 export function CustomerListPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [search, setSearch] = useState("");
-  const [term, setTerm] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState((location.state as { message?: string } | null)?.message ?? "");
   const [isLoading, setIsLoading] = useState(true);
+
+  const { config, applyFilters } = usePowerSearchConfig(customerSearchFields);
+  const { filters, onFilterChange } = useTableFilterState();
+  const filterPlugin = useTableFiltering<Customer>({
+    filters,
+    onFilterChange,
+    searchConfig: config,
+    variant: "inline-compact",
+  });
 
   useEffect(() => {
     let active = true;
-    listCustomers(term)
+    listCustomers()
       .then((result) => {
         if (active) {
           setCustomers(result.results);
@@ -50,13 +81,7 @@ export function CustomerListPage() {
     return () => {
       active = false;
     };
-  }, [term, reloadCount]);
-
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setTerm(search);
-    setReloadCount((count) => count + 1);
-  }
+  }, [reloadCount]);
 
   async function runAction(action: () => Promise<unknown>, success: string) {
     setError("");
@@ -76,86 +101,86 @@ export function CustomerListPage() {
     }
   }
 
-  const columns: TableColumn<Customer>[] = [
-    { key: "full_name", header: "Nome" },
-    {
-      key: "national_id",
-      header: "CPF",
-      renderCell: (customer) => formatCpf(customer.national_id),
-    },
-    { key: "email", header: "E-mail" },
-    { key: "phone", header: "Telefone" },
-    { key: "completed_rentals", header: "Locações concluídas" },
-    {
-      key: "status",
-      header: "Situação",
-      renderCell: (customer) => (
-        <Badge
-          label={customer.status === "ACTIVE" ? "Ativo" : "Bloqueado"}
-          variant={customer.status === "ACTIVE" ? "success" : "warning"}
-        />
-      ),
-    },
-    {
-      key: "actions",
-      header: "Ações",
-      renderCell: (customer) => (
-        <HStack gap={3} wrap="wrap">
-          <Link className="fleet-action-link" to={`/customers/${customer.id}/edit`}>
-            Editar
-          </Link>
-          <Link className="fleet-action-link" to={`/customers/${customer.id}/history`}>
-            Histórico
-          </Link>
-          <Button
-            label={customer.status === "ACTIVE" ? "Bloquear" : "Desbloquear"}
-            onClick={() =>
-              void runAction(
-                () =>
+  const columns: TableColumn<Customer>[] = useMemo(
+    () => [
+      { key: "full_name", header: "Nome", filter: "full_name" },
+      {
+        key: "national_id",
+        header: "CPF",
+        filter: "national_id",
+        renderCell: (customer) => formatCpf(customer.national_id),
+      },
+      { key: "email", header: "E-mail", filter: "email" },
+      { key: "phone", header: "Telefone", filter: "phone" },
+      { key: "completed_rentals", header: "Locações concluídas" },
+      {
+        key: "status",
+        header: "Situação",
+        filter: "status",
+        renderCell: (customer) => (
+          <Badge
+            label={customer.status === "ACTIVE" ? "Ativo" : "Bloqueado"}
+            variant={customer.status === "ACTIVE" ? "success" : "warning"}
+          />
+        ),
+      },
+      {
+        key: "actions",
+        header: "Ações",
+        renderCell: (customer) => (
+          <HStack gap={3} wrap="wrap">
+            <Link className="fleet-action-link" to={`/customers/${customer.id}/edit`}>
+              Editar
+            </Link>
+            <Link className="fleet-action-link" to={`/customers/${customer.id}/history`}>
+              Histórico
+            </Link>
+            <Button
+              label={customer.status === "ACTIVE" ? "Bloquear" : "Desbloquear"}
+              onClick={() =>
+                void runAction(
+                  () =>
+                    customer.status === "ACTIVE"
+                      ? blockCustomer(customer.id)
+                      : unblockCustomer(customer.id),
                   customer.status === "ACTIVE"
-                    ? blockCustomer(customer.id)
-                    : unblockCustomer(customer.id),
-                customer.status === "ACTIVE"
-                  ? "Cliente bloqueado."
-                  : "Cliente desbloqueado.",
-              )
-            }
-            size="sm"
-          />
-          <Button
-            label="Excluir"
-            onClick={() => handleDelete(customer)}
-            size="sm"
-            variant="destructive"
-          />
-        </HStack>
-      ),
-    },
-  ];
+                    ? "Cliente bloqueado."
+                    : "Cliente desbloqueado.",
+                )
+              }
+              size="sm"
+            />
+            <Button
+              label="Excluir"
+              onClick={() => handleDelete(customer)}
+              size="sm"
+              variant="destructive"
+            />
+          </HStack>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const visibleCustomers = useMemo(
+    () => applyFilters(toSearchFilters(filters, columns, config), customers),
+    [applyFilters, columns, config, customers, filters],
+  );
 
   return (
     <CustomersPage
       description="Cadastro de clientes, histórico de locações e bloqueios."
       title="Clientes"
     >
-      <form onSubmit={handleSearch}>
-        <HStack align="end" gap={3} wrap="wrap">
-          <Field inputID="customer-search" label="Buscar cliente">
-            <input
-              className="native-control"
-              id="customer-search"
-              placeholder="Nome, CPF ou e-mail"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </Field>
-          <Button label="Buscar" type="submit" />
-          <Link className="fleet-action-link" to="/customers/new">
-            Novo cliente
-          </Link>
-        </HStack>
-      </form>
+      <HStack>
+        <Button
+          label="Cadastrar novo cliente"
+          onClick={() => navigate("/customers/new")}
+          type="button"
+          variant="secondary"
+        />
+      </HStack>
 
       {error && (
         <Feedback role="alert" tone="error">
@@ -176,10 +201,11 @@ export function CustomerListPage() {
         <VStack gap={2}>
           <Table
             columns={columns}
-            data={customers}
+            data={visibleCustomers}
             emptyState={<Text as="p">Nenhum cliente encontrado.</Text>}
             hasHover
             idKey="id"
+            plugins={{ filter: filterPlugin }}
           />
         </VStack>
       )}

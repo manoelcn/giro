@@ -1,17 +1,20 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { Field } from '@astryxdesign/core/Field'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
-import { Section } from '@astryxdesign/core/Section'
+import { Card } from '@astryxdesign/core/Card'
+import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 
+import { listBranches, listInspections } from '../../fleet/api/fleet'
+import { EntitySelect } from '../../../shared/ui/EntitySelect'
 import {
   finalizeRental,
   returnRental,
   type RentalReturnResult,
 } from '../api/rentals'
+import { rentalStatusLabel } from '../../../shared/statusLabels'
 import { Feedback, Page } from '../../../shared/ui/Page'
 
 interface ReturnPageProps {
@@ -28,10 +31,67 @@ function formatCurrency(value: string): string {
 export function ReturnPage({ rentalId }: ReturnPageProps) {
   const [inspectionId, setInspectionId] = useState('')
   const [returnBranchId, setReturnBranchId] = useState('')
+  const [inspections, setInspections] = useState<
+    Awaited<ReturnType<typeof listInspections>>['results']
+  >([])
+  const [branches, setBranches] = useState<
+    Awaited<ReturnType<typeof listBranches>>['results']
+  >([])
   const [result, setResult] = useState<RentalReturnResult | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([listInspections(rentalId), listBranches()])
+      .then(([inspectionList, branchList]) => {
+        if (active) {
+          setInspections(
+            inspectionList.results.filter(
+              (inspection) => inspection.inspection_type === 'ENTRY',
+            ),
+          )
+          setBranches(branchList.results)
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Não foi possível carregar os cadastros.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [rentalId])
+
+  const inspectionOptions = useMemo(
+    () =>
+      inspections.map((inspection) => ({
+        value: inspection.id,
+        label: `Vistoria #${inspection.id} · ${inspection.mileage} km${inspection.has_damage ? ' · com avaria' : ''}`,
+      })),
+    [inspections],
+  )
+
+  const branchOptions = useMemo(
+    () =>
+      branches.map((branch) => ({
+        value: branch.id,
+        label: `${branch.name} · ${branch.city}`,
+      })),
+    [branches],
+  )
 
   async function handleReturn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,34 +149,34 @@ export function ReturnPage({ rentalId }: ReturnPageProps) {
       <form onSubmit={handleReturn}>
         <VStack gap={4}>
           <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
-            <Field
-              inputID="return-inspection-id"
-              label="Número da vistoria de entrada"
-            >
-              <input
-                className="native-control"
-                id="return-inspection-id"
-                required
-                min="1"
-                type="number"
+            {isLoading ? (
+              <Text as="p" role="status">
+                Carregando vistorias...
+              </Text>
+            ) : (
+              <EntitySelect
+                isRequired
+                label="Vistoria de entrada"
+                onChange={setInspectionId}
+                options={inspectionOptions}
+                placeholder="Selecione a vistoria"
                 value={inspectionId}
-                onChange={(event) => setInspectionId(event.target.value)}
               />
-            </Field>
-            <Field
-              inputID="return-branch-id"
-              label="Filial de devolução"
-            >
-              <input
-                className="native-control"
-                id="return-branch-id"
-                required
-                min="1"
-                type="number"
+            )}
+            {isLoading ? (
+              <Text as="p" role="status">
+                Carregando filiais...
+              </Text>
+            ) : (
+              <EntitySelect
+                isRequired
+                label="Filial de devolução"
+                onChange={setReturnBranchId}
+                options={branchOptions}
+                placeholder="Selecione a filial"
                 value={returnBranchId}
-                onChange={(event) => setReturnBranchId(event.target.value)}
               />
-            </Field>
+            )}
           </Grid>
           <HStack className="form-actions">
             <Button
@@ -131,7 +191,7 @@ export function ReturnPage({ rentalId }: ReturnPageProps) {
       {error && <Feedback role="alert" tone="error">{error}</Feedback>}
       {message && <Feedback role="status" tone="success">{message}</Feedback>}
       {result && (
-        <Section aria-label="Resumo da devolução" padding={4} variant="muted">
+        <Card aria-label="Resumo da devolução" padding={4} variant="muted" width="100%">
           <VStack gap={3}>
             <Heading level={2}>Valores da devolução</Heading>
             <VStack as="dl" gap={2}>
@@ -155,7 +215,7 @@ export function ReturnPage({ rentalId }: ReturnPageProps) {
                 <dt>
                   Saldo devido: {formatCurrency(result.balance_due)}
                 </dt>
-                <dd>{result.status}</dd>
+                <dd>{rentalStatusLabel(result.status)}</dd>
               </HStack>
             </VStack>
             <HStack className="form-actions">
@@ -166,7 +226,7 @@ export function ReturnPage({ rentalId }: ReturnPageProps) {
               />
             </HStack>
           </VStack>
-        </Section>
+        </Card>
       )}
     </Page>
   )

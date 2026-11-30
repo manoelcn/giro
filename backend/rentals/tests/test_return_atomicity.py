@@ -79,7 +79,7 @@ class RentalReturnAtomicityTests(TransactionTestCase):
         self.assert_return_rolled_back()
 
     def test_fleet_release_failure_rolls_back_charges_and_return(self):
-        self.vehicle_service.fail_on.add('release')
+        self.vehicle_service.fail_on.add('release_rental')
 
         with self.assertRaises(RuntimeError):
             self.return_rental()
@@ -87,7 +87,7 @@ class RentalReturnAtomicityTests(TransactionTestCase):
         self.assert_return_rolled_back()
 
     def test_retry_after_failure_does_not_duplicate_charges(self):
-        self.vehicle_service.fail_on.add('release')
+        self.vehicle_service.fail_on.add('release_rental')
         with self.assertRaises(RuntimeError):
             self.return_rental()
 

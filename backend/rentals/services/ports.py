@@ -9,6 +9,8 @@ class RentalTerms:
     daily_rate: Decimal
     minimum_deposit: Decimal
     operational: bool
+    required_license_category: str = 'B'
+    minimum_age: int = 21
 
 
 @dataclass(frozen=True)
@@ -23,14 +25,19 @@ class Inspection:
     inspection_id: int
     inspection_type: str
     has_damage: bool = False
+    damages: Decimal = Decimal('0.00')
 
 
 class VehicleService(Protocol):
     def get_rental_terms(self, vehicle_id: int) -> RentalTerms: ...
 
+    def lock_for_update(self, vehicle_id: int) -> None: ...
+
     def mark_rented(self, vehicle_id: int) -> None: ...
 
     def release(self, vehicle_id: int) -> None: ...
+
+    def release_rental(self, vehicle_id: int) -> None: ...
 
     def available_equivalents(
         self,
@@ -45,7 +52,16 @@ class InspectionService(Protocol):
 
 
 class CustomerService(Protocol):
-    def validate_eligibility(self, customer_id: int) -> bool: ...
+    def validate_eligibility(
+        self,
+        customer_id: int,
+        required_category: str,
+        minimum_age: int,
+        start: datetime,
+        end: datetime,
+    ) -> bool: ...
+
+    def register_completed_rental(self, customer_id: int) -> None: ...
 
 
 class QuoteService(Protocol):
@@ -65,8 +81,8 @@ class QuoteService(Protocol):
 class InsuranceService(Protocol):
     def calculate_customer_damage_cost(
         self,
-        customer_id: int,
-        inspection: Inspection,
+        insurance_id: int | None,
+        damage_value: Decimal,
     ) -> Decimal: ...
 
 
@@ -80,6 +96,13 @@ class PaymentService(Protocol):
         charge_type: str,
         amount: Decimal,
     ) -> int: ...
+
+    def register_damage(
+        self,
+        rental_id: int,
+        customer_id: int,
+        damage_cost: Decimal,
+    ) -> DamageSettlement: ...
 
     def close_deposit(self, rental_id: int, amount_due: Decimal) -> Decimal: ...
 
@@ -96,6 +119,11 @@ class FineService(Protocol):
 
 class FinanceQuery(Protocol):
     def balance_due(self, rental_id: int) -> Decimal: ...
+
+
+class DamageSettlement(Protocol):
+    damage_cost: Decimal
+    from_deposit: Decimal
 
 
 class AccountAccess(Protocol):

@@ -2,6 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelector } from '../../../shared/test/astryx'
+import { listCustomers, listInsurances } from '../../customers/api/customers'
+import { listBranches, listVehicles } from '../../fleet/api/fleet'
 import { NewReservationPage } from '../pages/NewReservationPage'
 import { ReservationListPage } from '../pages/ReservationListPage'
 import {
@@ -18,6 +21,16 @@ vi.mock('../api/reservations', () => ({
   quoteReservation: vi.fn(),
 }))
 
+vi.mock('../../customers/api/customers', () => ({
+  listCustomers: vi.fn(),
+  listInsurances: vi.fn(),
+}))
+
+vi.mock('../../fleet/api/fleet', () => ({
+  listBranches: vi.fn(),
+  listVehicles: vi.fn(),
+}))
+
 const quote = {
   daily_rate: '120.00',
   first_day_amount: '145.00',
@@ -25,9 +38,51 @@ const quote = {
   currency: 'BRL',
 }
 
+const emptyList = { count: 0, next: null, results: [] }
+
 describe('reservation pages', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(listCustomers).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [{ id: 41, full_name: 'Maria', national_id: '', email: '', phone: '', birth_date: '', status: 'ACTIVE', completed_rentals: 0 }],
+    })
+    vi.mocked(listVehicles).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [{
+        id: 12,
+        plate: 'ABC1D23',
+        model: 'Sedan',
+        year: 2025,
+        mileage: 0,
+        status: 'AVAILABLE',
+        daily_rate: '120',
+        deposit_amount: '300',
+        required_license_category: 'B',
+        minimum_driver_age: 21,
+        branch: 3,
+        branch_name: 'Centro',
+        vehicle_type: 'CAR',
+        last_maintenance_mileage: 0,
+        maintenance_interval_km: 10000,
+        doors: 4,
+        trunk_capacity_liters: 300,
+        displacement_cc: null,
+        helmet_included: null,
+        load_capacity_kg: null,
+      }],
+    })
+    vi.mocked(listBranches).mockResolvedValue({
+      count: 2,
+      next: null,
+      results: [
+        { id: 3, name: 'Centro', address: '', city: 'SP', state: 'SP' },
+        { id: 5, name: 'Aeroporto', address: '', city: 'GRU', state: 'SP' },
+      ],
+    })
+    vi.mocked(listInsurances).mockResolvedValue(emptyList)
   })
 
   it('displays the quote and confirms a reservation', async () => {
@@ -44,12 +99,11 @@ describe('reservation pages', () => {
 
     render(<NewReservationPage />)
 
-    await user.type(screen.getByLabelText('Cliente'), '41')
-    await user.type(screen.getByLabelText('Veículo'), '12')
-    await user.type(screen.getByLabelText('Retirada'), '2030-01-01T10:00')
-    await user.type(screen.getByLabelText('Devolução prevista'), '2030-01-04T10:00')
-    await user.type(screen.getByLabelText('Filial de retirada'), '3')
-    await user.type(screen.getByLabelText('Filial de devolução'), '5')
+    await screen.findByLabelText('Cliente')
+    await chooseSelector(user, 'Cliente', 'Maria')
+    await chooseSelector(user, 'Veículo', 'ABC1D23 · Sedan')
+    await chooseSelector(user, 'Filial de retirada', 'Centro · SP')
+    await chooseSelector(user, 'Filial de devolução', 'Aeroporto · GRU')
     await user.click(screen.getByRole('button', { name: 'Consultar cotação' }))
 
     expect(await screen.findByText('R$ 435,00')).toBeInTheDocument()
@@ -66,7 +120,14 @@ describe('reservation pages', () => {
     vi.mocked(listReservations).mockResolvedValue({
       count: 1,
       next: null,
-      results: [],
+      results: [{
+        id: 102,
+        rental_id: 77,
+        status: 'CONFIRMED',
+        starts_at: '2030-01-01T10:00:00Z',
+        expected_return_at: '2030-01-04T10:00:00Z',
+        quoted_total: '435.00',
+      }],
     })
     vi.mocked(getReservation).mockResolvedValue({
       id: 102,
@@ -78,7 +139,8 @@ describe('reservation pages', () => {
     })
 
     render(<ReservationListPage />)
-    await user.type(await screen.findByLabelText('Número da reserva'), '102')
+    await screen.findByLabelText('Reserva')
+    await chooseSelector(user, 'Reserva', '102')
     await user.click(screen.getByRole('button', { name: 'Buscar reserva' }))
 
     expect(await screen.findByText('Reserva #102')).toBeInTheDocument()

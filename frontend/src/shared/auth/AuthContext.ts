@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react'
 
-import type { EmployeeProfile, Role } from './api'
+import type { AuthProfile, Role } from './api'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
 export interface AuthContextValue {
   status: AuthStatus
-  employee: EmployeeProfile | null
-  login: (username: string, password: string) => Promise<void>
+  employee: AuthProfile | null
+  login: (username: string, password: string) => Promise<AuthProfile>
   logout: () => void
   hasRole: (...roles: Role[]) => boolean
 }

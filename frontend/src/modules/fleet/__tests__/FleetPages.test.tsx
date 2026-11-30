@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   AvailabilityPage,
-  InspectionPage,
   MaintenancePage,
-  VehicleManagementPage,
 } from '../FleetPages'
+import { InspectionFormPage, VehicleFormPage } from '../FleetFormPages'
+import { chooseSelector } from '../../../shared/test/astryx'
+import { listRentals } from '../../rentals/api/rentals'
 import {
   findAvailableVehicles,
   listBranches,
@@ -18,6 +20,10 @@ import {
   releaseMaintenance,
   saveVehicle,
 } from '../api/fleet'
+
+vi.mock('../../rentals/api/rentals', () => ({
+  listRentals: vi.fn(),
+}))
 
 vi.mock('../api/fleet', () => ({
   deleteBranch: vi.fn(),
@@ -78,39 +84,52 @@ describe('fleet pages', () => {
     vi.mocked(listBranches).mockResolvedValue({ count: 1, next: null, results: [branch] })
     vi.mocked(listInspections).mockResolvedValue(emptyList)
     vi.mocked(listMaintenance).mockResolvedValue(emptyList)
+    vi.mocked(listRentals).mockResolvedValue({
+      count: 1,
+      next: null,
+      results: [{
+        id: 8,
+        customer_id: 1,
+        status: 'RESERVED',
+        pickup_branch_id: 1,
+        return_branch_id: 1,
+        actual_return_branch_id: null,
+        starts_at: '2026-11-26T12:00:00Z',
+        expected_return_at: '2026-11-28T12:00:00Z',
+      }],
+      overdue_alerts: [],
+    })
   })
 
   it('creates a vehicle from the fleet form', async () => {
+    const user = userEvent.setup()
     vi.mocked(saveVehicle).mockResolvedValue(vehicle)
-    renderInApp(<VehicleManagementPage />)
+    vi.mocked(listBranches).mockResolvedValue({ count: 1, next: null, results: [branch] })
+    renderInApp(<VehicleFormPage />, '/fleet/vehicles/new')
 
-    expect(await screen.findByText('Frota cadastrada (0)')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Placa'), { target: { value: 'ABC1D23' } })
-    fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'Sedan' } })
-    fireEvent.change(screen.getByLabelText('Filial'), { target: { value: '1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar veículo' }))
+    expect(await screen.findByLabelText('Placa')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Placa'), 'ABC1D23')
+    await user.type(screen.getByLabelText('Modelo'), 'Sedan')
+    await chooseSelector(user, 'Filial', 'Centro · São Paulo')
+    await user.click(screen.getByRole('button', { name: 'Cadastrar veículo' }))
 
     await waitFor(() => expect(saveVehicle).toHaveBeenCalledWith(
       expect.objectContaining({ plate: 'ABC1D23', vehicle_type: 'CAR', branch: 1 }),
       undefined,
     ))
-    expect(await screen.findByText('Veículo cadastrado.')).toBeInTheDocument()
   })
 
   it('shows vehicles available for the selected period', async () => {
+    const user = userEvent.setup()
     vi.mocked(findAvailableVehicles).mockResolvedValue({
       count: 1,
       next: null,
       results: [vehicle],
     })
     renderInApp(<AvailabilityPage />)
-    fireEvent.change(screen.getByLabelText('Retirada'), {
-      target: { value: '2027-01-10T09:00' },
-    })
-    fireEvent.change(screen.getByLabelText('Devolução prevista'), {
-      target: { value: '2027-01-12T09:00' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar veículos' }))
+    await user.type(screen.getByLabelText('Retirada'), '2027-01-10T09:00')
+    await user.type(screen.getByLabelText('Devolução prevista'), '2027-01-12T09:00')
+    await user.click(screen.getByRole('button', { name: 'Consultar veículos' }))
 
     expect(await screen.findByText('ABC1D23')).toBeInTheDocument()
     expect(findAvailableVehicles).toHaveBeenCalledWith(
@@ -130,11 +149,12 @@ describe('fleet pages', () => {
       has_damage: false,
       created_at: '2026-11-26T12:00:00Z',
     })
-    renderInApp(<InspectionPage />, '/fleet/inspections?rentalId=8&type=EXIT')
-    fireEvent.change(screen.getByLabelText('Quilometragem (km)'), {
-      target: { value: '1250' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar vistoria' }))
+    renderInApp(<InspectionFormPage />, '/fleet/inspections/new?rentalId=8&type=EXIT')
+    await screen.findByLabelText('Locação')
+    expect(screen.getByLabelText('Locação')).toHaveTextContent(/Locação #8/)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Quilometragem (km)'), '1250')
+    await user.click(screen.getByRole('button', { name: 'Registrar vistoria' }))
 
     await waitFor(() => expect(registerInspection).toHaveBeenCalledWith({
       rental_id: 8,
@@ -143,7 +163,6 @@ describe('fleet pages', () => {
       damages: '0.00',
       damage_description: '',
     }))
-    expect(await screen.findByText('Vistoria registrada.')).toBeInTheDocument()
   })
 
   it('releases a maintenance record', async () => {

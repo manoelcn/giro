@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chooseSelector, openSelector } from "../../../shared/test/astryx";
 import { listCustomers, listInsurances, simulateQuote } from "../api/customers";
 import { QuoteSimulatorPage } from "../pages/QuoteSimulatorPage";
 import { ana, basic, renderAt } from "./fixtures";
@@ -29,8 +30,7 @@ function renderPage() {
 }
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await screen.findByRole("option", { name: "Ana Silva" });
-  await user.selectOptions(screen.getByLabelText("Cliente"), "1");
+  await chooseSelector(user, "Cliente", "Ana Silva");
   await user.type(screen.getByLabelText("Diária (R$)"), "120");
   await user.type(screen.getByLabelText("Dias de locação"), "7");
   await user.click(screen.getByRole("button", { name: "Simular orçamento" }));
@@ -44,11 +44,13 @@ describe("quote simulator page", () => {
   });
 
   it("loads customers and insurances into the selects", async () => {
+    const user = userEvent.setup();
     renderPage();
 
+    await openSelector(user, "Cliente");
     expect(await screen.findByRole("option", { name: "Ana Silva" })).toBeInTheDocument();
+    await openSelector(user, "Seguro (opcional)");
     expect(await screen.findByRole("option", { name: /Básico/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Sem seguro" })).toBeInTheDocument();
   });
 
   it("shows the discounts and the total", async () => {
