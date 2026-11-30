@@ -27,6 +27,7 @@ python -m venv .venv
 | `marina` | Gerente | Centro |
 | `paulo` | Atendente | Centro |
 | `rita` | Atendente | Jardins |
+| `ana@example.test` | Cliente (`CUSTOMER`), perfil vinculado à Ana Silva | — |
 | `admin` | Superusuário do Django, sem cadastro de funcionário (acesso à API negado) | — |
 
 Ele também cria duas locações passadas com dados financeiros: Ana Silva fica em dia e Bruno Costa fica com multas pendentes (avaria acima da caução e atraso), o que demonstra as regras 4 e 12.
